@@ -1,5 +1,5 @@
 // Mock cho design/api/profile.md
-import { clone, delay, fail, ID_PATTERN, invalid, newId, nowIso, ok, Validator } from '../common/helpers';
+import { badInput, clone, delay, fail, ID_PATTERN, invalid, isPlainObject, newId, nowIso, ok, Validator } from '../common/helpers';
 import type { ApiResult } from '../common/types';
 import { isFailure, requireMe } from '../derive';
 import { store } from '../store';
@@ -74,9 +74,11 @@ export async function getMe(): Promise<ApiResult<MyProfile | null>> {
 export async function createMe(input: CreateProfileInput): Promise<ApiResult<MyProfile>> {
   await delay();
   if (store.me) return fail('CONFLICT', 'Bạn đã có hồ sơ. Hãy dùng chức năng chỉnh sửa.');
+  if (!isPlainObject(input)) return badInput();
   const v = new Validator();
   validateProfileFields(v, input, false);
-  if (input.firstPet === undefined) v.add('firstPet', 'required');
+  if (input.firstPet === undefined || input.firstPet === null) v.add('firstPet', 'required');
+  else if (!isPlainObject(input.firstPet)) v.add('firstPet', 'invalid_format');
   else {
     const pv = new Validator('firstPet.');
     validatePetFields(pv, input.firstPet, false);
@@ -106,6 +108,7 @@ export async function updateMe(input: UpdateProfileInput): Promise<ApiResult<MyP
   await delay();
   const me = requireMe();
   if (isFailure(me)) return me;
+  if (!isPlainObject(input)) return badInput();
   const v = new Validator();
   validateProfileFields(v, input, true);
   if (!v.valid) return invalid(v.issues);
@@ -124,6 +127,7 @@ export async function createPet(input: CreatePetInput): Promise<ApiResult<Pet>> 
   await delay();
   const me = requireMe();
   if (isFailure(me)) return me;
+  if (!isPlainObject(input)) return badInput();
   const v = new Validator();
   validatePetFields(v, input, false);
   if (!v.valid) return invalid(v.issues);
@@ -140,6 +144,7 @@ export async function updatePet(petId: string, input: UpdatePetInput): Promise<A
   await delay();
   const me = requireMe();
   if (isFailure(me)) return me;
+  if (!isPlainObject(input)) return badInput();
   const pet = findMyPet(me, petId);
   if (!pet) return fail('NOT_FOUND', PET_NOT_FOUND);
 
@@ -152,12 +157,19 @@ export async function updatePet(petId: string, input: UpdatePetInput): Promise<A
   }
   if (!v.valid) return invalid(v.issues);
 
-  const { breed, bio, temperament, name, ...rest } = input;
-  Object.assign(pet, rest);
-  if (name !== undefined) pet.name = name.trim();
-  if (breed !== undefined) pet.breed = trimOrNull(breed);
-  if (bio !== undefined) pet.bio = trimOrNull(bio);
-  if (temperament !== undefined) pet.temperament = temperament.map((t) => t.trim());
+  // Chỉ chép các field được phép sửa: dữ liệu qua IPC có thể kèm id, ownerId, createdAt… không được ghi đè.
+  if (input.name !== undefined) pet.name = input.name.trim();
+  if (input.species !== undefined) pet.species = input.species;
+  if (input.breed !== undefined) pet.breed = trimOrNull(input.breed);
+  if (input.ageMonths !== undefined) pet.ageMonths = input.ageMonths;
+  if (input.sex !== undefined) pet.sex = input.sex;
+  if (input.size !== undefined) pet.size = input.size;
+  if (input.energy !== undefined) pet.energy = input.energy;
+  if (input.vaccinated !== undefined) pet.vaccinated = input.vaccinated;
+  if (input.neutered !== undefined) pet.neutered = input.neutered;
+  if (input.temperament !== undefined) pet.temperament = input.temperament.map((t) => t.trim());
+  if (input.bio !== undefined) pet.bio = trimOrNull(input.bio);
+  if (input.photos !== undefined) pet.photos = [...input.photos];
   pet.updatedAt = nowIso();
   return ok(clone(pet));
 }
