@@ -71,9 +71,13 @@ export function toPlaydate(rec: PlaydateRecord): Playdate {
   };
 }
 
-export function toMatch(rec: MatchRecord): Match {
+/**
+ * DTO của một match, hoặc `null` khi dữ liệu không đủ (hồ sơ đối phương đã mất, chưa có hồ sơ của mình).
+ * Không throw: một bản ghi hỏng không được làm hỏng cả danh sách.
+ */
+export function toMatch(rec: MatchRecord): Match | null {
   const profile = findProfile(rec.profileId);
-  if (!profile || !store.me) throw new Error(`Mock data lỗi: thiếu hồ sơ ${rec.profileId}`);
+  if (!profile || !store.me) return null;
   const msgs = store.messages.filter((m) => m.matchId === rec.id);
   const last = msgs.reduce<(typeof msgs)[number] | null>((a, m) => (!a || m.createdAt > a.createdAt ? m : a), null);
   const next = store.playdates

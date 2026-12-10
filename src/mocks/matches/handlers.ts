@@ -24,6 +24,7 @@ export async function listMatches(query: MatchListQuery = {}): Promise<ApiPage<M
   const q = normalizeText(query.query ?? '');
   const items = store.matches
     .map(toMatch)
+    .filter((m): m is Match => m !== null)
     .filter((m) => !q || [m.profile.displayName, ...m.profile.pets.map((p) => p.name)].some((s) => normalizeText(s).includes(q)))
     .sort((a, b) => (query.sort === 'score' ? b.score - a.score : 0) || lastActivity(b).localeCompare(lastActivity(a)));
   return paginate(items, query.page, query.pageSize);
@@ -35,7 +36,8 @@ export async function getMatch(matchId: string): Promise<ApiResult<Match>> {
   const me = requireMe();
   if (isFailure(me)) return me;
   const rec = ID_PATTERN.test(matchId) ? store.matches.find((m) => m.id === matchId) : undefined;
-  return rec ? ok(toMatch(rec)) : fail('NOT_FOUND', MATCH_NOT_FOUND);
+  const match = rec ? toMatch(rec) : null;
+  return match ? ok(match) : fail('NOT_FOUND', MATCH_NOT_FOUND);
 }
 
 /**
