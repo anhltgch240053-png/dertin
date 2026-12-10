@@ -46,7 +46,7 @@ The whole window has the current pet's colour. Card on the left, story on the ri
 
 ```text
 +------------------------------------------------------------------------+
-|  Pawmise                         [ Meet ]   My family (3)   Settings   |
+|  Pawmatch                         [ Meet ]   My family (3)   Settings   |
 |  (Everyone)  Dogs  Cats  Rabbits  Birds  Hamsters  Tortoises          |
 |                                                                        |
 |     +------------------------+                                         |
@@ -187,25 +187,25 @@ where apps normally stay in the Dock. We chose the simpler rule on purpose.
 
 ## 8. Tray
 
-| Menu item | Result |
-|---|---|
-| Open Pawmise | Shows and focuses the window |
-| My family (count) | Shows the window on My family |
-| Settings | Shows the window on Settings |
-| Quit Pawmise | Quits, even if `closeToTray` is on |
+| Menu item         | Result                             |
+| ----------------- | ---------------------------------- |
+| Open Pawmatch     | Shows and focuses the window       |
+| My family (count) | Shows the window on My family      |
+| Settings          | Shows the window on Settings       |
+| Quit Pawmatch     | Quits, even if `closeToTray` is on |
 
 Left click on the icon opens the window on Windows and Linux. On macOS a click opens the menu.
 OS differences are in [SECURITY_AND_OS](SECURITY_AND_OS.md) section 5.
 
 ## 9. Application menu
 
-| Menu | Items |
-|---|---|
-| Pawmise (macOS) or File (Windows, Linux) | Settings, Quit |
-| Edit | Undo swipe |
-| View | Meet, My family, Reload (development only) |
-| Window | Standard window items |
-| Help | About |
+| Menu                                      | Items                                      |
+| ----------------------------------------- | ------------------------------------------ |
+| Pawmatch (macOS) or File (Windows, Linux) | Settings, Quit                             |
+| Edit                                      | Undo swipe                                 |
+| View                                      | Meet, My family, Reload (development only) |
+| Window                                    | Standard window items                      |
+| Help                                      | About                                      |
 
 Menu and tray items send one of these words to the page through the `app:command` event:
 `view:meet`, `view:family`, `view:settings`, `undo`.

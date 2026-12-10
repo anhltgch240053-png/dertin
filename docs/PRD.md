@@ -1,12 +1,12 @@
 # Product requirements (PRD)
 
-Home for: what Pawmise does, for whom, and what it will not do.
+Home for: what Pawmatch does, for whom, and what it will not do.
 Related: [USER_FLOWS](USER_FLOWS.md) for screens and keys, [ROADMAP](ROADMAP.md) for schedule and tests.
 Back to the [index](../CLAUDE.md).
 
 ## 1. Summary
 
-Choosing a pet from a long list of small photos is tiring. Pawmise shows one animal at a time,
+Choosing a pet from a long list of small photos is tiring. Pawmatch shows one animal at a time,
 large, with its story. You answer one question: adopt or pass?
 
 **The promise:** swipe right and the pet joins your family. Every swipe can be undone.

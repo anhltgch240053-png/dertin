@@ -50,10 +50,14 @@ separate project.
 Do it on the **packaged app**, not only with `npm start`. Use a new user account or delete the data folder first.
 
 **A. Automatic**
+
+
 - [ ] `npm test` passes with Node 22.13 or newer
 - [ ] `npm start` opens the window with no error in the terminal
 
 **B. Meet**
+
+
 - [ ] 1. Drag 100 px slowly: the card springs back. Drag 120 px: it commits
 - [ ] 2. A short, fast flick commits
 - [ ] 3. Adopt works by drag, button and Right arrow; pass by drag, button and Left arrow
@@ -68,11 +72,15 @@ Do it on the **packaged app**, not only with `npm start`. Use a new user account
 - [ ] 12. Adopt a dog, change the filter to cats, press Undo: the dog is no longer in My family
 
 **C. My family and Settings**
+
+
 - [ ] Newest pet is first; the count in the navigation is correct
 - [ ] Return: cancel changes nothing; confirm returns the pet to the deck
 - [ ] Reset: cancel changes nothing; confirm empties the family and restores default settings
 
 **D. Window, tray, menu**
+
+
 - [ ] Close with `closeToTray` on: hides; the tray brings it back
 - [ ] macOS: while hidden, click the Dock icon: the window returns
 - [ ] Close with `closeToTray` off: quits, and no process remains
@@ -82,22 +90,32 @@ Do it on the **packaged app**, not only with `npm start`. Use a new user account
 - [ ] All menu items and shortcuts work
 
 **E. Data and security**
+
+
+
 - [ ] Force-quit right after a swipe, restart: the swipe is saved
-- [ ] Quit, fill `pawmise.db` with text, start: the app works and a `pawmise.corrupt-*.db` exists; no old `-wal` file is left beside the new database
+- [ ] Quit, fill `Pawmatch.db` with text, start: the app works and a `Pawmatch.corrupt-*.db` exists; no old `-wal` file is left beside the new database
 - [ ] Disconnect from the internet: everything works
-- [ ] Watch the traffic for 5 minutes (Little Snitch, Resource Monitor, or `ss -tp`): Pawmise makes no connection
+- [ ] Watch the traffic for 5 minutes (Little Snitch, Resource Monitor, or `ss -tp`): Pawmatch makes no connection
 - [ ] Packaged app: DevTools does not open with any shortcut
 
 **F. Accessibility and layout**
+
+
 - [ ] 4.5:1 contrast on all 16 colours, also in the middle of a drag
 - [ ] Reduced motion: no rotation, no fly-out
 - [ ] 400 x 640, 819 px, 820 px and full screen all look right
 - [ ] A complete session with the keyboard only
 
 **G. Browser demo**
-- [ ] `npm run demo`, then open `dist-demo/pawmise.html` from disk: swipe, undo, reload; decisions are kept
+
+
+
+- [ ] `npm run demo`, then open `dist-demo/Pawmatch.html` from disk: swipe, undo, reload; decisions are kept
 
 **H. Packaged app**
+
+
 - [ ] Installs on a computer **without** Node.js
 - [ ] App icon and tray icon are visible
 - [ ] 16 pets appear on the first start
@@ -116,13 +134,13 @@ Do it on the **packaged app**, not only with `npm start`. Use a new user account
 
 Only install a file from the team, after comparing its checksum.
 
-| System | What appears | What the tester does |
-|---|---|---|
-| macOS | "Apple could not verify..." | Click Done. System Settings > Privacy & Security > **Open Anyway** |
-| macOS, "app is damaged" | The same block, in other words | `xattr -dr com.apple.quarantine /Applications/Pawmise.app` |
-| Windows | "Windows protected your PC" | **More info** > **Run anyway** |
-| Linux AppImage | Nothing | `chmod +x` the file, then run it |
-| Linux deb | Nothing, or a notice | `sudo apt install ./<file>.deb` |
+| System                  | What appears                   | What the tester does                                                         |
+| ----------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
+| macOS                   | "Apple could not verify..."    | Click Done. System Settings &gt; Privacy &amp; Security &gt; **Open Anyway** |
+| macOS, "app is damaged" | The same block, in other words | `xattr -dr com.apple.quarantine /Applications/Pawmatch.app`                  |
+| Windows                 | "Windows protected your PC"    | **More info** &gt; **Run anyway**                                            |
+| Linux AppImage          | Nothing                        | `chmod +x` the file, then run it                                             |
+| Linux deb               | Nothing, or a notice           | `sudo apt install ./<file>.deb`                                              |
 
 ## 7. Signing: Planned (v1.0.1)
 
@@ -145,9 +163,9 @@ Prices and rules change. Check them with the provider before you pay.
    ```
 6. Check the app:
    ```bash
-   codesign --verify --deep --strict --verbose=2 "/path/to/Pawmise.app"
-   spctl -a -vvv -t exec "/path/to/Pawmise.app"     # expect: Notarized Developer ID
-   xcrun stapler validate "/path/to/Pawmise.app"
+   codesign --verify --deep --strict --verbose=2 "/path/to/Pawmatch.app"
+   spctl -a -vvv -t exec "/path/to/Pawmatch.app"     # expect: Notarized Developer ID
+   xcrun stapler validate "/path/to/Pawmatch.app"
    ```
 7. If notarization fails, read the reason: `xcrun notarytool log <submission-id> --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER"`
 8. Test on a **second** Mac, with the file downloaded from the internet.

@@ -12,14 +12,14 @@ An Electron app has several processes. Think of them as two rooms with one small
 flowchart LR
     subgraph R[Renderer process - sandboxed, no Node.js]
         UI[app.js and art.js<br/>screens, swipe, drawing]
-        PRE[preload.js<br/>window.pawmise]
+        PRE[preload.js<br/>window.Pawmatch]
     end
     subgraph M[Main process - full Node.js]
         IPC[ipc.js<br/>validate and answer]
         MAIN[main.js<br/>window, tray, menu]
         DB[db.js<br/>class Store]
     end
-    FILE[(pawmise.db)]
+    FILE[(Pawmatch.db)]
     SEED[/pets.json/]
 
     UI --> PRE
@@ -30,11 +30,11 @@ flowchart LR
     SEED -->|read at each launch| DB
 ```
 
-| Part | May do | Must not do |
-|---|---|---|
-| Renderer | Draw, listen to mouse and keyboard, call `window.pawmise` | Read files, run SQL, use Node.js, use the network |
-| Preload | Pass calls and events across the boundary | Contain logic; expose `ipcRenderer` itself |
-| Main | Files, database, window, tray, menu | Trust anything that the renderer sends |
+| Part     | May do                                                     | Must not do                                       |
+| -------- | ---------------------------------------------------------- | ------------------------------------------------- |
+| Renderer | Draw, listen to mouse and keyboard, call `window.Pawmatch` | Read files, run SQL, use Node.js, use the network |
+| Preload  | Pass calls and events across the boundary                  | Contain logic; expose `ipcRenderer` itself        |
+| Main     | Files, database, window, tray, menu                        | Trust anything that the renderer sends            |
 
 Stack: Electron 37 or newer (with Node 22 or newer inside), plain HTML/CSS/JavaScript,
 and `node:sqlite` for storage. There are zero runtime dependencies.
@@ -71,17 +71,17 @@ A handler never throws an exception to the renderer.
 
 ## 4. IPC: commands (renderer to main)
 
-| Channel | `window.pawmise` method | Request | `data` in the reply | Error codes |
-|---|---|---|---|---|
-| `deck:get` | `getDeck()` | none | `Pet[]`: undecided pets, filtered by the saved species, in position order | |
-| `swipe:record` | `swipe(petId, decision)` | `{petId, decision}`; decision is `'adopt'` or `'pass'` | `{pet, decision, remaining}` | `BAD_INPUT`, `NOT_FOUND`, `ALREADY_DECIDED` |
-| `swipe:undo` | `undo()` | none | `{pet, decision}`: the swipe that was removed | `NOTHING_TO_UNDO` |
-| `family:list` | `getFamily()` | none | `Pet[]`, each also with `adoptedAt`, newest first | |
-| `family:return` | `returnPet(petId)` | `{petId}` | `{pet}` | `BAD_INPUT`, `NOT_FOUND` |
-| `deck:reshuffle` | `reshuffle()` | none | `{restored: n}`: how many passes were deleted | |
-| `settings:get` | `getSettings()` | none | `{species, closeToTray}` | |
-| `settings:set` | `setSetting(key, value)` | `{key, value}` | all settings, after the change | `BAD_INPUT` |
-| `data:reset` | `reset()` | none | `{}` | |
+| Channel          | `window.Pawmatch` method | Request                                                | `data` in the reply                                                       | Error codes                                 |
+| ---------------- | ------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------- |
+| `deck:get`       | `getDeck()`              | none                                                   | `Pet[]`: undecided pets, filtered by the saved species, in position order |                                             |
+| `swipe:record`   | `swipe(petId, decision)` | `{petId, decision}`; decision is `'adopt'` or `'pass'` | `{pet, decision, remaining}`                                              | `BAD_INPUT`, `NOT_FOUND`, `ALREADY_DECIDED` |
+| `swipe:undo`     | `undo()`                 | none                                                   | `{pet, decision}`: the swipe that was removed                             | `NOTHING_TO_UNDO`                           |
+| `family:list`    | `getFamily()`            | none                                                   | `Pet[]`, each also with `adoptedAt`, newest first                         |                                             |
+| `family:return`  | `returnPet(petId)`       | `{petId}`                                              | `{pet}`                                                                   | `BAD_INPUT`, `NOT_FOUND`                    |
+| `deck:reshuffle` | `reshuffle()`            | none                                                   | `{restored: n}`: how many passes were deleted                             |                                             |
+| `settings:get`   | `getSettings()`          | none                                                   | `{species, closeToTray}`                                                  |                                             |
+| `settings:set`   | `setSetting(key, value)` | `{key, value}`                                         | all settings, after the change                                            | `BAD_INPUT`                                 |
+| `data:reset`     | `reset()`                | none                                                   | `{}`                                                                      |                                             |
 
 Any command can also return `FORBIDDEN_SENDER` or `DB_ERROR`.
 `remaining` counts the undecided pets in the deck after the swipe.
@@ -122,7 +122,7 @@ sequenceDiagram
     participant I as ipc.js
     participant D as db.js
     U->>R: releases the card past 110 px
-    R->>P: pawmise.swipe('pet-id', 'adopt')
+    R->>P: Pawmatch.swipe('pet-id', 'adopt')
     P->>I: invoke swipe:record
     I->>I: check sender, check input
     I->>D: save the swipe
@@ -137,14 +137,14 @@ There is one event, `app:command`. Its payload is one string: `view:meet`, `view
 `view:settings` or `undo`. The menu and tray send it.
 
 ```js
-const unsubscribe = window.pawmise.onCommand((command) => { /* ... */ });
+const unsubscribe = window.Pawmatch.onCommand((command) => { /* ... */ });
 unsubscribe(); // stop listening
 ```
 
 ## 6. The browser demo
 
-`npm run demo` puts the page into one file, `dist-demo/pawmise.html`. A browser has no preload, so
-`src/renderer/bridge-demo.js` supplies the same `window.pawmise` methods and saves to localStorage.
+`npm run demo` puts the page into one file, `dist-demo/Pawmatch.html`. A browser has no preload, so
+`src/renderer/bridge-demo.js` supplies the same `window.Pawmatch` methods and saves to localStorage.
 It is for showing the interface only. It is **not** protected like the desktop app, and it does not
 test IPC, SQLite, the tray or the menu. When a method changes, change both bridges.
 

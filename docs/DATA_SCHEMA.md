@@ -8,32 +8,38 @@ Back to the [index](../CLAUDE.md).
 
 Electron calls the app's data folder `userData`.
 
-| System | `userData` folder |
-|---|---|
-| macOS | `~/Library/Application Support/Pawmise` |
-| Windows | `%APPDATA%\Pawmise` |
-| Linux | `~/.config/Pawmise` |
 
-| File in `userData` | What it is |
-|---|---|
-| `pawmise.db` | The database |
-| `pawmise.db-wal`, `pawmise.db-shm` | SQLite working files. Normal while the app runs. Never delete them alone |
-| `pawmise.corrupt-<timestamp>.db` | A damaged database that the app kept (section 5) |
-| other folders | Created by Electron itself. We do not use them |
+| System  | `userData` folder                        |
+| ------- | ---------------------------------------- |
+| macOS   | `~/Library/Application Support/Pawmatch` |
+| Windows | `%APPDATA%\Pawmatch`                     |
+| Linux   | `~/.config/Pawmatch`                     |
+
+
+
+| File in `userData`                   | What it is                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------ |
+| `Pawmatch.db`                        | The database                                                             |
+| `Pawmatch.db-wal`, `Pawmatch.db-shm` | SQLite working files. Normal while the app runs. Never delete them alone |
+| `Pawmatch.corrupt-<timestamp>.db`    | A damaged database that the app kept (section 5)                         |
+| other folders                        | Created by Electron itself. We do not use them                           |
+
 
 The pet list ships inside the app as `src/shared/pets.json`. It is read-only.
 
-**Careful:** `npm start` and an installed Pawmise can use the same folder. Testing in development then
+**Careful:** `npm start` and an installed Pawmatch can use the same folder. Testing in development then
 changes your real data.
 
 ## 2. Database settings
 
-| Setting | Value | Why |
-|---|---|---|
-| Library | `node:sqlite`, class `DatabaseSync` | Built in. Calls are synchronous, which is fine for 16 pets |
-| `journal_mode` | `WAL` | Safe if the app crashes |
-| `foreign_keys` | `ON` | SQLite does not check references without it |
-| `user_version` | `1` | The schema version |
+
+| Setting        | Value                               | Why                                                        |
+| -------------- | ----------------------------------- | ---------------------------------------------------------- |
+| Library        | `node:sqlite`, class `DatabaseSync` | Built in. Calls are synchronous, which is fine for 16 pets |
+| `journal_mode` | `WAL`                               | Safe if the app crashes                                    |
+| `foreign_keys` | `ON`                                | SQLite does not check references without it                |
+| `user_version` | `1`                                 | The schema version                                         |
+
 
 ## 3. Tables
 
@@ -95,9 +101,9 @@ The real statements are in `src/main/db.js`. If they differ from this page, the 
 Three design points:
 
 1. **There is no "family" table.** A pet is in the family if it has a swipe with `decision = 'adopt'`.
-   One fact is stored once, so the two screens cannot disagree.
+ One fact is stored once, so the two screens cannot disagree.
 2. **`pet_id` is UNIQUE.** The database itself refuses a second decision. This is where
-   `ALREADY_DECIDED` comes from.
+ `ALREADY_DECIDED` comes from.
 3. **`swipes.id` gives the order for Undo.** Do not use `created_at`; the computer's clock can change.
 
 Column names use `snake_case`. JavaScript uses `camelCase`. `db.js` translates
@@ -107,31 +113,35 @@ Column names use `snake_case`. JavaScript uses `camelCase`. `db.js` translates
 
 The statements below show the idea; the exact text is in `src/main/db.js`.
 
-| Action | Effect |
-|---|---|
-| Get the deck | `SELECT` pets with no row in `swipes`, filtered by species, `ORDER BY position` |
-| Swipe | `INSERT INTO swipes` |
-| Undo | `DELETE` the swipe with the highest `id` |
-| List the family | `SELECT` pets that have an `adopt` swipe, newest first |
-| Return a pet | `DELETE` that pet's `adopt` swipe |
-| Meet passed pets again | `DELETE FROM swipes WHERE decision = 'pass'` |
-| Reset | `DELETE` all rows from `swipes` and `settings` |
-| Launch | Insert each pet from `pets.json`, or update it if the `id` exists |
+
+| Action                 | Effect                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| Get the deck           | `SELECT` pets with no row in `swipes`, filtered by species, `ORDER BY position` |
+| Swipe                  | `INSERT INTO swipes`                                                            |
+| Undo                   | `DELETE` the swipe with the highest `id`                                        |
+| List the family        | `SELECT` pets that have an `adopt` swipe, newest first                          |
+| Return a pet           | `DELETE` that pet's `adopt` swipe                                               |
+| Meet passed pets again | `DELETE FROM swipes WHERE decision = 'pass'`                                    |
+| Reset                  | `DELETE` all rows from `swipes` and `settings`                                  |
+| Launch                 | Insert each pet from `pets.json`, or update it if the `id` exists               |
+
 
 Settings:
 
-| Key | Values | Default when there is no row |
-|---|---|---|
-| `species` | `"all"`, `"dog"`, `"cat"`, `"rabbit"`, `"bird"`, `"hamster"`, `"tortoise"` | `"all"` |
-| `closeToTray` | `true`, `false` | `true` |
+
+| Key           | Values                                                                     | Default when there is no row |
+| ------------- | -------------------------------------------------------------------------- | ---------------------------- |
+| `species`     | `"all"`, `"dog"`, `"cat"`, `"rabbit"`, `"bird"`, `"hamster"`, `"tortoise"` | `"all"`                      |
+| `closeToTray` | `true`, `false`                                                            | `true`                       |
+
 
 Values are JSON, so the species is saved with its quotation marks: `"cat"`.
 
 ## 5. When the database is damaged
 
-1. SQLite reports that `pawmise.db` is damaged (`SQLITE_CORRUPT` or `SQLITE_NOTADB`). A locked file, a full
-   disk or a newer schema is **not** damage: the app shows an error, quits, and changes nothing.
-2. It renames the file to `pawmise.corrupt-<timestamp>.db`. It never deletes it.
+1. SQLite reports that `Pawmatch.db` is damaged (`SQLITE_CORRUPT` or `SQLITE_NOTADB`). A locked file, a full
+ disk or a newer schema is **not** damage: the app shows an error, quits, and changes nothing.
+2. It renames the file to `Pawmatch.corrupt-<timestamp>.db`. It never deletes it.
 3. It creates a new database and adds the 16 pets.
 4. The app starts and tells the user where the old file is.
 
@@ -145,7 +155,7 @@ v1.0 is schema version 1, so it needs no migrations. For every later change:
 2. Write a migration from the previous version, inside one transaction.
 3. Add a test in `tests/db.test.js` that opens a database of the old version.
 4. If the file has a **higher** version than the app knows, the app refuses to open it and leaves it
-   alone. This works in v1.0 and has a test.
+ alone. This works in v1.0 and has a test.
 
 Note: SQLite cannot change a `CHECK` rule. A seventh species needs a new `pets` table and a copy of the rows.
 
@@ -188,38 +198,43 @@ fixed list and stores `{}` as art. Demo pets and shelter pets are never mixed in
 
 ### 8.2 Reading: shelter to app
 
-| Rule | Detail |
-|---|---|
-| When | At launch, then every 30 minutes while the app runs |
-| First time | Read every page of `GET /v1/pets` |
-| Later | Send `updated_since` |
-| Saving the time | Save `server_time` from the **first** page, and only after the **last** page is stored. A broken sync is then simply repeated |
-| Conflict | The shelter wins for pet details. The user wins for swipes |
-| Pet no longer available | Hide it from the deck. Keep the row if the user swiped it |
-| Offline | Show the saved pets with "Last updated ..." |
+
+| Rule                    | Detail                                                                                                                        |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| When                    | At launch, then every 30 minutes while the app runs                                                                           |
+| First time              | Read every page of `GET /v1/pets`                                                                                             |
+| Later                   | Send `updated_since`                                                                                                          |
+| Saving the time         | Save `server_time` from the **first** page, and only after the **last** page is stored. A broken sync is then simply repeated |
+| Conflict                | The shelter wins for pet details. The user wins for swipes                                                                    |
+| Pet no longer available | Hide it from the deck. Keep the row if the user swiped it                                                                     |
+| Offline                 | Show the saved pets with "Last updated ..."                                                                                   |
+
 
 ### 8.3 Writing: app to shelter
 
-| Rule | Detail |
-|---|---|
-| A row is created | When the user presses **Send application**, never on a swipe |
-| Undo before sending | Removes the swipe. Nothing was sent |
-| Undo while `waiting` | Deletes the row in the same transaction |
-| Undo after `sending` or `sent` | Not possible in the app. Show how to contact the shelter |
-| Order | Oldest first, one at a time |
-| Retry | After 1, 5, 15 and 60 minutes, then every 6 hours |
-| Give up | After 7 days: state `expired`, and ask the user. An old application must not be a surprise |
-| Permanent errors (400, 404, 409, 422) | State `failed` at once. No retry |
-| Wrong token (401) | Pause the whole queue. Not counted as an attempt |
-| App crash while `sending` | At launch, change it back to `waiting`. The idempotency key prevents a double application |
-| After `sent` | Remove personal details from `payload` after 30 days |
+
+| Rule                                  | Detail                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| A row is created                      | When the user presses **Send application**, never on a swipe                               |
+| Undo before sending                   | Removes the swipe. Nothing was sent                                                        |
+| Undo while `waiting`                  | Deletes the row in the same transaction                                                    |
+| Undo after `sending` or `sent`        | Not possible in the app. Show how to contact the shelter                                   |
+| Order                                 | Oldest first, one at a time                                                                |
+| Retry                                 | After 1, 5, 15 and 60 minutes, then every 6 hours                                          |
+| Give up                               | After 7 days: state `expired`, and ask the user. An old application must not be a surprise |
+| Permanent errors (400, 404, 409, 422) | State `failed` at once. No retry                                                           |
+| Wrong token (401)                     | Pause the whole queue. Not counted as an attempt                                           |
+| App crash while `sending`             | At launch, change it back to `waiting`. The idempotency key prevents a double application  |
+| After `sent`                          | Remove personal details from `payload` after 30 days                                       |
+
 
 ### 8.4 Image cache
 
-| Rule | Detail |
-|---|---|
-| Folder | `<userData>/images/` |
-| File name | SHA-256 of the URL. Never a name from the server |
-| Accept | WebP, JPEG or PNG; up to 2 MB; from the shelter host only |
-| Limit | 200 MB in total. Delete the least recently used files first |
-| Missing image | Show the species drawing from `art.js` |
+
+| Rule          | Detail                                                      |
+| ------------- | ----------------------------------------------------------- |
+| Folder        | `<userData>/images/`                                        |
+| File name     | SHA-256 of the URL. Never a name from the server            |
+| Accept        | WebP, JPEG or PNG; up to 2 MB; from the shelter host only   |
+| Limit         | 200 MB in total. Delete the least recently used files first |
+| Missing image | Show the species drawing from `art.js`                      |
