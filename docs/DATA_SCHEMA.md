@@ -1,240 +1,193 @@
 # Data and storage
 
-Home for: database tables, file locations, caching and offline sync.
-Related: [ARCHITECTURE](ARCHITECTURE.md) for the Pet object and the API.
+Home for: the domain types, the data file, sample profiles, validation and migrations.
+Related: [ARCHITECTURE](ARCHITECTURE.md) for the IPC channels that read and write this data.
 Back to the [index](../CLAUDE.md).
+
+Status: the types in §2 marked **Implemented** exist in `src/lib/types.ts`. Everything about the data file
+is **Planned (`onboarding-profile`)**; the other branches add their own collections as listed.
+If this page and the code differ, the code wins: fix this page in the same PR.
 
 ## 1. Where the files are
 
-Electron calls the app's data folder `userData`.
+Electron's `app.getPath('userData')`:
 
+| System | `userData` folder |
+|---|---|
+| Windows | `%APPDATA%\PawMatch` |
+| macOS | `~/Library/Application Support/PawMatch` |
+| Linux | `~/.config/PawMatch` |
 
-| System  | `userData` folder                        |
-| ------- | ---------------------------------------- |
-| macOS   | `~/Library/Application Support/Pawmatch` |
-| Windows | `%APPDATA%\Pawmatch`                     |
-| Linux   | `~/.config/Pawmatch`                     |
+| File in `userData` | What it is |
+|---|---|
+| `pawmatch-data.json` | All user data (§3) |
+| `pawmatch-data.json.tmp` | Written first, then renamed over the real file. Only exists for a moment |
+| `pawmatch-data.corrupt-<timestamp>.json` | A damaged file the app kept (§5) |
+| `photos/<uuid>.<png\|jpg\|webp>` | Pet photos copied in by `photo:pick` |
 
+Shipped read-only with the app: `electron/seed/profiles.json` (sample owners, PRD decision P1).
 
+**Careful:** `npm run dev` and an installed PawMatch use the same folder, so testing in development
+changes your real data. E2E tests must start Electron with a temporary `--user-data-dir`.
 
-| File in `userData`                   | What it is                                                               |
-| ------------------------------------ | ------------------------------------------------------------------------ |
-| `Pawmatch.db`                        | The database                                                             |
-| `Pawmatch.db-wal`, `Pawmatch.db-shm` | SQLite working files. Normal while the app runs. Never delete them alone |
-| `Pawmatch.corrupt-<timestamp>.db`    | A damaged database that the app kept (section 5)                         |
-| other folders                        | Created by Electron itself. We do not use them                           |
+## 2. Domain types (`src/lib/types.ts`)
 
+Add a field here first, then use it in a feature (comment at the top of `types.ts`).
 
-The pet list ships inside the app as `src/shared/pets.json`. It is read-only.
+### 2.1 Implemented
 
-**Careful:** `npm start` and an installed Pawmatch can use the same folder. Testing in development then
-changes your real data.
+```ts
+type Species = 'dog' | 'cat' | 'rabbit' | 'bird' | 'other';
 
-## 2. Database settings
+interface Pet { id: string; name: string; species: Species; breed?: string;
+  ageYears: number; size: 'S' | 'M' | 'L'; energy: 1 | 2 | 3 | 4 | 5 }
 
+interface OwnerProfile { id: string; displayName: string; city: string; bio?: string;
+  interests: string[]; pets: Pet[] }
 
-| Setting        | Value                               | Why                                                        |
-| -------------- | ----------------------------------- | ---------------------------------------------------------- |
-| Library        | `node:sqlite`, class `DatabaseSync` | Built in. Calls are synchronous, which is fine for 16 pets |
-| `journal_mode` | `WAL`                               | Safe if the app crashes                                    |
-| `foreign_keys` | `ON`                                | SQLite does not check references without it                |
-| `user_version` | `1`                                 | The schema version                                         |
+interface Match { id: string; profileIds: [string, string]; createdAt: string }
 
+interface Playdate { id: string; matchId: string; activity: string; place: string; startsAt: string }
 
-## 3. Tables
+interface ChatMessage { role: 'user' | 'assistant'; content: string }   // PawPal only
+
+type Route = 'discover' | 'matches' | 'chat' | 'playdates' | 'profile';
+```
+
+`ChatMessage` is the **PawPal** conversation. It is never stored and is not a chat between owners.
+
+### 2.2 Planned additions
+
+| Type / field | Branch | Purpose |
+|---|---|---|
+| `Pet.photoId?: string` | `onboarding-profile` | File name in `photos/`, without the folder |
+| `SampleProfile = OwnerProfile & { sample: true; likesYou: boolean; cannedReplies: string[] }` | `onboarding-profile` | Seed data (PRD P1). `likesYou` and `cannedReplies` are never sent to the renderer |
+| `Swipe { profileId: string; decision: 'like' \| 'pass'; seq: number; createdAt: string }` | `discover-swipe` | One per profile. `seq` orders Undo |
+| `DeckFilter { species?: Species; city?: string; interest?: string }` | `discover-swipe` | Saved between sessions |
+| `MatchSummary = Match & { other: OwnerProfile; score: number; lastMessage?: Message }` | `matches-chat` | For the match grid |
+| `Message { id: string; matchId: string; from: 'me' \| 'them'; text: string; sentAt: string }` | `matches-chat` | Chat between owners. Named `Message`, not `ChatMessage`, to avoid confusion with PawPal |
+| `Playdate.status: 'planned' \| 'cancelled'`, `Playdate.createdAt`, `Playdate.remindedAt?` | `playdates` | "Upcoming / past" is computed from `startsAt`, not stored |
+
+Rules for all types:
+
+- IDs are `crypto.randomUUID()` strings, created in main. Sample profile IDs are fixed (`sample-01`…).
+- Times are ISO 8601 strings in UTC (`2026-12-10T09:30:00.000Z`). The UI shows local time, Vietnamese format.
+- `Match.profileIds` is always `[myProfileId, otherProfileId]` in that order in v1.0.
+
+## 3. The data file
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "profile": { /* OwnerProfile | null */ },
+  "settings": { "deckFilter": {} },
+  "swipes": [ /* Swipe[] */ ],
+  "matches": [ /* Match[] */ ],
+  "messages": [ /* Message[] */ ],
+  "playdates": [ /* Playdate[] */ ]
+}
+```
 
 ```mermaid
 erDiagram
-    pets ||--o| swipes : "has at most one"
-    pets {
-        TEXT id PK
-        TEXT name
-        TEXT species
-        INTEGER position
-    }
-    swipes {
-        INTEGER id PK
-        TEXT pet_id FK
-        TEXT decision
-        TEXT created_at
-    }
-    settings {
-        TEXT key PK
-        TEXT value
-    }
+    PROFILE ||--|{ PET : has
+    SAMPLE_PROFILE ||--|{ PET : has
+    SAMPLE_PROFILE ||--o| SWIPE : "at most one"
+    SAMPLE_PROFILE ||--o| MATCH : "at most one"
+    MATCH ||--o{ MESSAGE : contains
+    MATCH ||--o{ PLAYDATE : schedules
 ```
 
-```sql
-CREATE TABLE pets (
-  id          TEXT    NOT NULL PRIMARY KEY,
-  name        TEXT    NOT NULL,
-  species     TEXT    NOT NULL CHECK (species IN ('dog','cat','rabbit','bird','hamster','tortoise')),
-  breed       TEXT    NOT NULL,
-  age_months  INTEGER NOT NULL CHECK (age_months >= 0),
-  sex         TEXT    NOT NULL CHECK (sex IN ('male','female')),
-  size        TEXT    NOT NULL CHECK (size IN ('small','medium','large')),
-  energy      INTEGER NOT NULL CHECK (energy BETWEEN 1 AND 5),
-  bio         TEXT    NOT NULL,
-  traits      TEXT    NOT NULL,
-  needs       TEXT    NOT NULL,
-  color       TEXT    NOT NULL,
-  art         TEXT    NOT NULL,
-  position    INTEGER NOT NULL
-);
-CREATE TABLE swipes (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  pet_id      TEXT    NOT NULL UNIQUE REFERENCES pets(id) ON DELETE CASCADE,
-  decision    TEXT    NOT NULL CHECK (decision IN ('adopt','pass')),
-  created_at  TEXT    NOT NULL
-);
-CREATE TABLE settings (
-  key         TEXT    NOT NULL PRIMARY KEY,
-  value       TEXT    NOT NULL
-);
-```
+Sample profiles are **not** copied into the data file; they are read from the seed at each launch.
+Swipes and matches refer to them by ID. If a seed profile is removed in a new version, its swipes are
+ignored and its match is shown as "Hồ sơ không còn" (not deleted).
 
-`pets.traits` is a JSON array, `pets.art` a JSON object, `settings.value` any JSON value.
-`pets.position` is the order in the deck. `swipes.created_at` is ISO 8601 in UTC.
+Design points:
 
-The real statements are in `src/main/db.js`. If they differ from this page, the code wins: fix this page.
+1. **No "deck" is stored.** The deck = sample profiles with no swipe, filtered, then sorted in the renderer
+   by `compatibilityScore()`.
+2. **One swipe per profile.** `swipe:record` refuses a second one (`ALREADY_DECIDED`).
+3. **Undo uses `seq`, not `createdAt`.** The computer's clock can change.
+4. **Deleting a match cascades in code**: its messages are deleted and its future playdates set to
+   `cancelled`, in the same write.
 
-Three design points:
+### 3.1 Actions
 
-1. **There is no "family" table.** A pet is in the family if it has a swipe with `decision = 'adopt'`.
- One fact is stored once, so the two screens cannot disagree.
-2. **`pet_id` is UNIQUE.** The database itself refuses a second decision. This is where
- `ALREADY_DECIDED` comes from.
-3. **`swipes.id` gives the order for Undo.** Do not use `created_at`; the computer's clock can change.
+| Action | Effect on the file | Branch |
+|---|---|---|
+| Save profile | Replace `profile` | `onboarding-profile` |
+| Reset | Write an empty file (`profile: null`), delete `photos/` | `onboarding-profile` |
+| Swipe | Append `Swipe`; if like and `likesYou`, append `Match` | `discover-swipe` |
+| Undo | Remove the swipe with highest `seq`; remove its match if that match has no messages or playdates, else `NOTHING_TO_UNDO` | `discover-swipe` |
+| Reshuffle | Remove all `pass` swipes | `discover-swipe` |
+| Unmatch | Remove the match and its messages; cancel its future playdates. The swipe stays, so the profile does not return | `matches-chat` |
+| Send message | Append `Message` (`from: 'me'`). For a sample profile, main appends one canned reply (`from: 'them'`) 1–3 s later | `matches-chat` |
+| Create / cancel playdate | Append, or set `status: 'cancelled'` | `playdates` |
+| Reminder sent | Set `remindedAt` so it is not sent twice | `playdates` |
 
-Column names use `snake_case`. JavaScript uses `camelCase`. `db.js` translates
-(`age_months` becomes `ageMonths`).
+### 3.2 Writing safely
 
-## 4. Actions and their SQL
+1. All writes go through one function in `store.cjs`, one at a time (a simple promise queue).
+2. Write `pawmatch-data.json.tmp`, then rename it over the real file. A crash leaves either the old or
+   the new file, never half of one.
+3. Keep the parsed data in memory; read the file only at launch.
 
-The statements below show the idea; the exact text is in `src/main/db.js`.
+## 4. Validation (in main, on every write)
 
+The renderer is not trusted (see [SECURITY_AND_OS](SECURITY_AND_OS.md) §2.3). Anything else → `BAD_INPUT`.
 
-| Action                 | Effect                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------- |
-| Get the deck           | `SELECT` pets with no row in `swipes`, filtered by species, `ORDER BY position` |
-| Swipe                  | `INSERT INTO swipes`                                                            |
-| Undo                   | `DELETE` the swipe with the highest `id`                                        |
-| List the family        | `SELECT` pets that have an `adopt` swipe, newest first                          |
-| Return a pet           | `DELETE` that pet's `adopt` swipe                                               |
-| Meet passed pets again | `DELETE FROM swipes WHERE decision = 'pass'`                                    |
-| Reset                  | `DELETE` all rows from `swipes` and `settings`                                  |
-| Launch                 | Insert each pet from `pets.json`, or update it if the `id` exists               |
+| Field | Accepted |
+|---|---|
+| `displayName` | 1–40 chars after trim |
+| `city` | 1–60 chars after trim |
+| `bio` | 0–300 chars |
+| `interests` | 0–10 items, each 1–30 chars, duplicates removed (case-insensitive) |
+| `pets` | 1–5 items |
+| `Pet.name` | 1–30 chars; `species` in the `Species` list; `ageYears` 0–30 (decimals allowed); `size` S/M/L; `energy` integer 1–5 |
+| photo | PNG, JPEG or WebP by file signature (not by extension), ≤ 2 MB |
+| `decision` | exactly `'like'` or `'pass'` |
+| `profileId`, `matchId`, playdate `id` | must exist |
+| message `text` | 1–1 000 chars after trim |
+| `activity` | 1–60 chars; `place` 1–120 chars |
+| `startsAt` | valid ISO time, in the future, at most 1 year ahead |
 
+Text is stored as plain text and shown with React (which escapes it). Never use `dangerouslySetInnerHTML`.
 
-Settings:
+## 5. When the data file is damaged
 
+1. `JSON.parse` fails, or `schemaVersion` is missing → the file is damaged.
+2. Rename it to `pawmatch-data.corrupt-<timestamp>.json`. Never delete it.
+3. Start with an empty file; the app opens onboarding and shows where the old file is.
 
-| Key           | Values                                                                     | Default when there is no row |
-| ------------- | -------------------------------------------------------------------------- | ---------------------------- |
-| `species`     | `"all"`, `"dog"`, `"cat"`, `"rabbit"`, `"bird"`, `"hamster"`, `"tortoise"` | `"all"`                      |
-| `closeToTray` | `true`, `false`                                                            | `true`                       |
-
-
-Values are JSON, so the species is saved with its quotation marks: `"cat"`.
-
-## 5. When the database is damaged
-
-1. SQLite reports that `Pawmatch.db` is damaged (`SQLITE_CORRUPT` or `SQLITE_NOTADB`). A locked file, a full
- disk or a newer schema is **not** damage: the app shows an error, quits, and changes nothing.
-2. It renames the file to `Pawmatch.corrupt-<timestamp>.db`. It never deletes it.
-3. It creates a new database and adds the 16 pets.
-4. The app starts and tells the user where the old file is.
-
-Developer note: the `-wal` and `-shm` files belong to the damaged database, so they are renamed with it. This is in checklist E in [ROADMAP](ROADMAP.md).
+A `schemaVersion` **higher** than the app knows is **not** damage: show an error and quit without
+touching the file (the user opened an older app version).
 
 ## 6. Changing the schema
 
-v1.0 is schema version 1, so it needs no migrations. For every later change:
+v1.0 is `schemaVersion: 1`. For every later change:
 
-1. Increase `user_version` by one.
-2. Write a migration from the previous version, inside one transaction.
-3. Add a test in `tests/db.test.js` that opens a database of the old version.
-4. If the file has a **higher** version than the app knows, the app refuses to open it and leaves it
- alone. This works in v1.0 and has a test.
+1. Increase `schemaVersion` by one.
+2. Add a migration function `migrate_N_to_N1(data)` in `store.cjs`; run them in order at launch, before
+   anything else reads the data.
+3. Add a unit test that loads a file of the old version and checks nothing is lost.
 
-Note: SQLite cannot change a `CHECK` rule. A seventh species needs a new `pets` table and a copy of the rows.
+## 7. Sample profiles (`electron/seed/profiles.json`)
 
-## 7. Cache and sync in v1.0
+| Rule | Value |
+|---|---|
+| Count | 24–30, spread over Hà Nội, TP. Hồ Chí Minh, Đà Nẵng |
+| Species | All five `Species` values appear; dogs and cats are the majority |
+| `likesYou` | About 60 % `true`, so a demo user matches within ~10 swipes (PRD §8) |
+| `cannedReplies` | 3–5 friendly Vietnamese lines each; replies cycle in order |
+| Names, photos | Invented. No real people, no photos of real people |
+| Label | The UI shows a "Hồ sơ mẫu" chip on every sample card and chat |
 
-There is none. All data is local, and the app behaves the same with or without a connection.
-Everything below is **Planned (v1.1)**.
+## 8. What leaves the computer
 
-## 8. Planned (v1.1): live catalogue
+| Data | Where to | When |
+|---|---|---|
+| PawPal conversation (last 20 messages) | Anthropic API | Only when the user sends a PawPal question and a key is set |
+| For suggestions: pets' species, age, size, energy, shared interests, city | Anthropic API | Only when the user presses a suggestion button |
+| Everything else in §3 | Nowhere | — |
 
-### 8.1 Schema version 2
-
-```sql
--- Planned (v1.1). Not in the code.
-ALTER TABLE pets ADD COLUMN source TEXT NOT NULL DEFAULT 'demo';        -- 'demo' or 'shelter'
-ALTER TABLE pets ADD COLUMN status TEXT NOT NULL DEFAULT 'available';
-ALTER TABLE pets ADD COLUMN photo_url TEXT;
-ALTER TABLE pets ADD COLUMN updated_at TEXT;
-
-CREATE TABLE outbox (
-  id              TEXT PRIMARY KEY NOT NULL,   -- UUID, also the Idempotency-Key
-  pet_id          TEXT NOT NULL,
-  payload         TEXT NOT NULL,               -- JSON body of POST /v1/applications
-  state           TEXT NOT NULL CHECK (state IN ('waiting','sending','sent','failed','expired')),
-  attempts        INTEGER NOT NULL DEFAULT 0,
-  next_attempt_at TEXT NOT NULL,
-  last_error      TEXT,
-  created_at      TEXT NOT NULL
-);
-
-CREATE TABLE sync_state (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
-CREATE TABLE image_cache (
-  url TEXT PRIMARY KEY NOT NULL, file TEXT NOT NULL,
-  bytes INTEGER NOT NULL, last_used_at TEXT NOT NULL
-);
-```
-
-Shelter pets have no drawing. `color` and `art` cannot be empty, so the sync code chooses a colour from a
-fixed list and stores `{}` as art. Demo pets and shelter pets are never mixed in one deck.
-
-### 8.2 Reading: shelter to app
-
-
-| Rule                    | Detail                                                                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| When                    | At launch, then every 30 minutes while the app runs                                                                           |
-| First time              | Read every page of `GET /v1/pets`                                                                                             |
-| Later                   | Send `updated_since`                                                                                                          |
-| Saving the time         | Save `server_time` from the **first** page, and only after the **last** page is stored. A broken sync is then simply repeated |
-| Conflict                | The shelter wins for pet details. The user wins for swipes                                                                    |
-| Pet no longer available | Hide it from the deck. Keep the row if the user swiped it                                                                     |
-| Offline                 | Show the saved pets with "Last updated ..."                                                                                   |
-
-
-### 8.3 Writing: app to shelter
-
-
-| Rule                                  | Detail                                                                                     |
-| ------------------------------------- | ------------------------------------------------------------------------------------------ |
-| A row is created                      | When the user presses **Send application**, never on a swipe                               |
-| Undo before sending                   | Removes the swipe. Nothing was sent                                                        |
-| Undo while `waiting`                  | Deletes the row in the same transaction                                                    |
-| Undo after `sending` or `sent`        | Not possible in the app. Show how to contact the shelter                                   |
-| Order                                 | Oldest first, one at a time                                                                |
-| Retry                                 | After 1, 5, 15 and 60 minutes, then every 6 hours                                          |
-| Give up                               | After 7 days: state `expired`, and ask the user. An old application must not be a surprise |
-| Permanent errors (400, 404, 409, 422) | State `failed` at once. No retry                                                           |
-| Wrong token (401)                     | Pause the whole queue. Not counted as an attempt                                           |
-| App crash while `sending`             | At launch, change it back to `waiting`. The idempotency key prevents a double application  |
-| After `sent`                          | Remove personal details from `payload` after 30 days                                       |
-
-
-### 8.4 Image cache
-
-
-| Rule          | Detail                                                      |
-| ------------- | ----------------------------------------------------------- |
-| Folder        | `<userData>/images/`                                        |
-| File name     | SHA-256 of the URL. Never a name from the server            |
-| Accept        | WebP, JPEG or PNG; up to 2 MB; from the shelter host only   |
-| Limit         | 200 MB in total. Delete the least recently used files first |
-| Missing image | Show the species drawing from `art.js`                      |
+Owner names, chat messages between owners and photos are **never** sent to the AI.
