@@ -1,222 +1,258 @@
 # User flows and interface
 
-Home for: screens, layout, gestures, keyboard, tray, menu and window behaviour.
-Related: [PRD](PRD.md) for the reasons, [ARCHITECTURE](ARCHITECTURE.md) for the calls behind each action.
+Home for: screens, navigation, swipe rules, keyboard, the PawPal widget and window behaviour.
+Related: [PRD](PRD.md) for the reasons, [ARCHITECTURE](ARCHITECTURE.md) for the calls behind each action,
+[DESIGN](DESIGN.md) for colours, spacing and components.
 Back to the [index](../CLAUDE.md).
+
+Wording in the wireframes is an example. The final Vietnamese text lives in `src/features/`.
+On `main` today every page is a **placeholder** with a TODO list; this page describes the target.
 
 ## 1. Navigation map
 
 ```mermaid
 flowchart TD
-    Launch([Start the app]) --> Meet
-    Meet[Meet - the deck]
-    Family[My family]
-    Settings[Settings]
-    Adopted{{Adopted celebration}}
-    Finished[Empty: deck finished]
-    NoneLeft[Empty: no pets left in filter]
-    EmptyFam[Empty: no family yet]
+    Launch([Start the app]) --> HasProfile{Profile exists?}
+    HasProfile -->|no| Onboard[Onboarding: owner + first pet]
+    HasProfile -->|yes| Discover
+    Onboard --> Discover
 
-    Meet <-->|top navigation| Family
-    Meet <-->|top navigation| Settings
-    Family <-->|top navigation| Settings
+    Discover[🐾 Khám phá - swipe deck]
+    Matches[💞 Match]
+    Chat[💬 Tin nhắn]
+    Playdates[📅 Hẹn đi chơi]
+    Profile[🙂 Hồ sơ]
+    Pawty{{It's a Pawty! modal}}
+    PawPal[[🐾 PawPal panel - on every screen]]
 
-    Meet -->|swipe right| Adopted
-    Meet -->|swipe left| Meet
-    Adopted -->|Keep meeting pets or Esc| Meet
-    Adopted -->|See my family| Family
-    Adopted -->|Undo| Meet
-
-    Meet -->|last pet decided| Finished
-    Meet -->|filter has none left| NoneLeft
-    Finished -->|Meet passed pets again| Meet
-    NoneLeft -->|Show everyone| Meet
-
-    Family -->|no pets| EmptyFam
-    EmptyFam -->|Meet pets| Meet
-    Family -->|Return, then confirm| Family
-    Settings -->|Start over, then confirm| Settings
+    Discover -->|like + likes you| Pawty
+    Pawty -->|Nhắn tin ngay| Chat
+    Pawty -->|Tiếp tục quẹt / Esc| Discover
+    Matches -->|Nhắn tin| Chat
+    Matches -->|Hẹn đi chơi| Playdates
+    Chat -->|Tạo lịch hẹn| Playdates
+    Playdates -->|open match| Chat
 ```
 
-There are three screens and one overlay. No screen is more than one click away.
+The sidebar (240 px, `nav-item` with `aria-current="page"`) reaches all five screens in one click.
+The PawPal button floats bottom-right on every screen.
 
-## 2. Screen: Meet, wide window (820 px or more)
+## 2. Main journey
 
-The whole window has the current pet's colour. Card on the left, story on the right.
+```mermaid
+journey
+    title First session
+    section Set up
+      Create profile and add pet: 4: User
+    section Discover
+      Swipe a few cards: 5: User
+      It's a Pawty! match: 5: User
+    section Talk
+      Ask PawPal for an opener: 4: User, PawPal
+      Send first message: 4: User
+    section Meet
+      Ask PawPal for activity ideas: 4: User, PawPal
+      Create playdate: 5: User
+      Get reminder: 4: User
+```
+
+## 3. Onboarding and Profile (`feature/onboarding-profile`)
+
+Shown on first start, and afterwards from **🙂 Hồ sơ**. Two steps on first start; one long form later.
 
 ```text
-+------------------------------------------------------------------------+
-|  Pawmatch                         [ Meet ]   My family (3)   Settings   |
-|  (Everyone)  Dogs  Cats  Rabbits  Birds  Hamsters  Tortoises          |
-|                                                                        |
-|     +------------------------+                                         |
-|     |                        |      Bio: two or three sentences,       |
-|     |                        |      in large type.                     |
-|     |     animal drawing     |                                         |
-|     |         (SVG)          |                                         |
-|     |                        |      Traits  [gentle] [curious]         |
-|     |                        |      Needs   A quiet home...            |
-|     |                        |      Energy  * * * - -                  |
-|     |  Name    Breed, age    |      About   Male, small                |
-|     +------------------------+                                         |
-|                                                                        |
-|        (Undo)  (Pass)  (Adopt)                                         |
-+------------------------------------------------------------------------+
++---------+----------------------------------------------------------+
+| Sidebar |  Chào mừng đến PawMatch 🐾              Bước 1/2          |
+|         |  Tên hiển thị   [ Lan                    ]               |
+|         |  Thành phố      [ Hà Nội                 ]               |
+|         |  Giới thiệu     [ ...                    ]  0/300         |
+|         |  Sở thích       [đi dạo] [cafe thú cưng] [+ thêm]        |
+|         |                                       [ Tiếp tục ]       |
++---------+----------------------------------------------------------+
+|         |  Thú cưng của bạn                       Bước 2/2          |
+|         |  (ảnh)  Tên [Mochi]  Loài [Chó v]  Giống [Corgi]          |
+|         |         Tuổi [2]  Kích cỡ (S)(M)(L)  Năng lượng ●●●○○      |
+|         |  [+ Thêm thú cưng]                   [ Bắt đầu quẹt ]    |
++---------+----------------------------------------------------------+
 ```
 
-## 3. Screen: Meet, narrow window (under 820 px)
+- Validation messages appear under each field and are linked with `aria-describedby`.
+- Until a profile exists, other screens show "Tạo hồ sơ trước nhé" + a button to Profile (PRD E1).
+- **Xoá toàn bộ dữ liệu** sits at the bottom of Profile and needs confirmation.
 
-One column. The story is below the card and the buttons.
+## 4. Discover (`feature/discover-swipe`)
 
 ```text
-+----------------------------------+
-|  Meet    My family (3)  Settings |
-|  (Everyone) Dogs Cats ...        |
-|  +----------------------------+  |
-|  |       animal drawing       |  |
-|  |  Name          Breed, age  |  |
-|  +----------------------------+  |
-|     (Undo)  (Pass)  (Adopt)      |
-|  Bio...                          |
-|  Traits, energy, needs           |
-+----------------------------------+
++---------+----------------------------------------------------------+
+| Sidebar |  Khám phá                  Loài [Tất cả v] Thành phố [v]  |
+|         |                            Hoạt động [v]                 |
+|         |            +----------------------------+                |
+|         |            |   pet photo / avatar       |  [Hồ sơ mẫu]   |
+|         |            |                            |                |
+|         |            |  Minh · Hà Nội   87% hợp    |                |
+|         |            |  🐶 Bơ, Poodle, 3 tuổi      |                |
+|         |            |  [chạy bộ] [cafe thú cưng]  |                |
+|         |            +----------------------------+  380 × 520     |
+|         |                  (↶ Hoàn tác) (✕ Bỏ qua) (♥ Thích)        |
++---------+----------------------------------------------------------+
 ```
 
-## 4. Other screens
+- Card shows owner name, city, compatibility badge (secondary colour), each pet (species emoji,
+  name, breed, age), interest chips. Shared interests are bold.
+- Like = primary button, Pass = `--color-pass`, Undo = ghost. Each icon button has an `aria-label`
+  ("Thích", "Bỏ qua", "Hoàn tác").
+- Deck order: highest `compatibilityScore()` first; ties by sample ID.
 
-**Adopted celebration** (overlay, after every adopt)
-
-```text
-+----------------------------------+
-|    name tag, swings into place   |
-|     "Biscuit is coming home"     |
-|      "He will need: ..."         |
-|     [ Keep meeting pets ]        |   <- has focus, so Enter works
-|     [ See my family ]   Undo     |
-+----------------------------------+
-```
-
-**My family**: newest first. A click on a pet opens its profile, which holds **Return**.
-**Settings**: three items, and a note that every pet is made up.
-
-```text
-+--------------- My family ---------------+  +------------ Settings -------------+
-|    (portrait)      (portrait)           |  | Animals to show     [Everyone v]  |
-|     Biscuit          Pepper             |  | Keep running when closed    [x]   |
-|   Home since       Home since           |  | Start over          [Start over]  |
-|   10 Dec 2026      9 Dec 2026           |  |                                   |
-+-----------------------------------------+  +-----------------------------------+
-```
-
-The browser demo hides **Keep running when closed**, because it has no tray.
-
-Confirmations appear inside the page. The app never uses system pop-up dialogs for them.
-
-| Action | Asks for confirmation? | After confirming |
-|---|---|---|
-| Return a pet | Yes | The pet leaves the list. The count goes down by one |
-| Start over | Yes | Swipes and settings are deleted. All 16 pets are in the deck |
-| Pass, Adopt, Undo, Meet passed pets again | No | Immediate |
-
-Empty states:
-
-| State | When | Main button |
-|---|---|---|
-| Deck finished | Every pet has a decision | Meet passed pets again |
-| Filter empty | The chosen species has no undecided pets | Meet passed pets again, or Show everyone |
-| Empty family | Nothing adopted yet | Meet pets |
-
-Wireframe names and wording are examples. The final words are in `src/renderer/`.
-
-## 5. Swipe rules
+### 4.1 Swipe rules
 
 | Rule | Value |
 |---|---|
-| Distance that commits | more than 110 px, left or right |
-| Speed that commits (a flick) | more than 0.6 px per ms, after at least 24 px, still moving in that direction |
-| Neither reached | The card springs back; nothing is saved |
-| Rotation while dragging | up to 14 degrees, in the drag direction |
-| Label on the card | "Adopt" (right) or "Pass" (left) fades in as you drag |
-| Background while dragging | blends from this pet's colour toward the next pet's colour |
-| Reduced motion on | no rotation, no fly-out; the swipe itself still works |
+| Distance that commits | more than 120 px left or right |
+| Speed that commits (flick) | more than 0.6 px/ms after at least 24 px |
+| Neither | Card springs back; nothing saved |
+| Rotation while dragging | up to 15°, in the drag direction ([DESIGN](DESIGN.md) §7) |
+| Label on the card | "THÍCH" (right) or "BỎ QUA" (left) fades in |
+| `prefers-reduced-motion` | No rotation or fly-out; swipe still works |
+| Saved when | The card is released, not at the end of the animation |
+| While a request is pending | Further swipes are ignored (prevents double likes, PRD E3) |
 
-The decision is saved when the card is released, not at the end of the animation.
+### 4.2 It's a Pawty! modal
 
-## 6. Keyboard
+```text
++--------------------------------------+
+|      (my pet)(their pet) overlap     |
+|          It's a Pawty! 🎉            |
+|   Bạn và Minh đã thích nhau          |
+|   [ Nhắn tin ngay ]  <- focused      |
+|   Tiếp tục quẹt                      |
++--------------------------------------+
+```
+
+`role="dialog"`, `aria-modal="true"`, focus trapped inside, Esc = "Tiếp tục quẹt", focus returns to
+the deck when it closes.
+
+### 4.3 Empty states
+
+| State | Text | Button |
+|---|---|---|
+| No profile | Tạo hồ sơ trước nhé | Đến Hồ sơ |
+| Deck finished | Bạn đã xem hết rồi 🐾 | Xem lại người đã bỏ qua |
+| Filter empty | Không có ai khớp bộ lọc | Bỏ bộ lọc |
+
+## 5. Matches (`feature/matches-chat`)
+
+```text
++---------+----------------------------------------------------------+
+| Sidebar |  Match của bạn (4)                                       |
+|         |  +-----------+  +-----------+  +-----------+             |
+|         |  | (pet)     |  | (pet)     |  | (pet)     |             |
+|         |  | Minh 87%  |  | Hoa 72%   |  | Tú 65%    |             |
+|         |  | "Hẹn T7…" |  | Chưa nhắn |  | 📅 12/12  |             |
+|         |  | [Nhắn tin]|  | [Nhắn tin]|  | [Nhắn tin]|             |
+|         |  | Hẹn · ⋯   |  | Hẹn · ⋯   |  | Hẹn · ⋯   |             |
+|         |  +-----------+  +-----------+  +-----------+             |
++---------+----------------------------------------------------------+
+```
+
+Newest match first. The `⋯` menu holds **Bỏ match** (confirmation explains that the chat is deleted
+and upcoming playdates are cancelled, PRD E11). Empty state: "Chưa có match nào" + **Đi quẹt thôi**.
+
+## 6. Chat (`feature/matches-chat`)
+
+```text
++---------+-------------------+--------------------------------------+
+| Sidebar | Hội thoại         |  Minh · Bơ 🐶        [📅 Tạo lịch hẹn] |
+|         | > Minh   "Hẹn…"   |                     [Chào bạn!]  me  |
+|         |   Hoa    —        |  them [Chào! Bơ thích chạy lắm]      |
+|         |   Tú     "Ok"     |                                      |
+|         |                   |  [✨ Gợi ý câu mở đầu]                 |
+|         |                   |  [ Nhập tin nhắn…        ] [Gửi]     |
++---------+-------------------+--------------------------------------+
+```
+
+- Message log has `aria-live="polite"`; my bubbles = `--color-primary-soft`, theirs = surface with border.
+- Enter sends, Shift+Enter adds a line. Send is disabled for empty text; counter appears near 1 000 chars.
+- **✨ Gợi ý câu mở đầu** (`ai-assistant`) is shown while the chat has no messages from me. It fills the
+  input with a suggestion; the user can edit or ignore it (PRD P6).
+- Sample profiles reply with a canned line after 1–3 s and show the "Hồ sơ mẫu" chip in the header.
+
+## 7. Playdates (`feature/playdates`)
+
+```text
++---------+----------------------------------------------------------+
+| Sidebar |  Hẹn đi chơi                          [+ Tạo lịch hẹn]    |
+|         |  Sắp tới                                                  |
+|         |   Sat 12/12 08:00 · Minh & Bơ · Đi dạo · Công viên Thống Nhất  [Huỷ] |
+|         |  Đã qua                                                    |
+|         |   Sun 06/12 · Hoa & Mun · Cafe mèo                          |
+|         |   (Đã huỷ) Wed 02/12 · Tú & Lu                             |
++---------+----------------------------------------------------------+
+
+Create form (dialog):
+  Với ai        [ Minh v ]          (only my matches)
+  Hoạt động     [ Đi dạo         ]  [✨ Gợi ý hoạt động]
+  Địa điểm      [ Công viên…     ]  "Nên chọn nơi công cộng nhé"
+  Thời gian     [ 12/12/2026 08:00 ]
+                [ Huỷ ]  [ Lưu lịch hẹn ]
+```
+
+- Opening the form from Chat or Matches preselects that match.
+- **✨ Gợi ý hoạt động** (`ai-assistant`) shows 3 options; clicking one fills **Hoạt động**.
+- Reminder: OS notification "Sắp đến giờ hẹn với Minh 🐾" 1 hour before, while the app runs. Clicking it
+  focuses the window on Playdates. An in-app banner shows too (`playdate:reminder` event).
+
+## 8. PawPal widget (`feature/ai-assistant`)
+
+| Element | Behaviour |
+|---|---|
+| Button | "🐾 Hỏi PawPal" / "Đóng", bottom-right, `--color-secondary`, `aria-expanded` |
+| Panel | 360 px card, `role="dialog"`, `aria-label="Trợ lý PawPal"` |
+| Log | Greeting first; bot bubbles `--color-secondary-soft`, user bubbles `--color-primary-soft`; `aria-live="polite"` |
+| Input | `aria-label="Câu hỏi cho PawPal"`, Enter sends, disabled while waiting ("Đang nghĩ…") |
+| Errors | "Xin lỗi, mình đang gặp lỗi. Thử lại sau nhé." |
+| Offline | Same UI; answers come from keyword rules. **Planned:** a small "Chế độ offline" note when `getAppInfo().aiEnabled` is false |
+| Memory | Conversation lives in component state only; it is gone after a restart |
+
+The **Implemented** parts are the button, panel, log, input, busy state and error message.
+
+## 9. Keyboard
 
 | Key | Action | Works when |
 |---|---|---|
-| Right arrow | Adopt | Meet is open, no overlay |
-| Left arrow | Pass | Meet is open, no overlay |
-| Z, or Ctrl+Z (macOS Cmd+Z) | Undo one swipe | Any screen through the menu |
-| Ctrl/Cmd+1 | Go to Meet | Always |
-| Ctrl/Cmd+2 | Go to My family | Always |
-| Ctrl/Cmd+comma | Go to Settings | Always |
-| Enter | "Keep meeting pets", or press the focused button | Overlay or dialog open |
-| Esc | Close the overlay or dialog | Overlay or dialog open |
-| Tab, Shift+Tab | Move focus | Always |
+| → | Like | Discover, no dialog open, focus not in a text field |
+| ← | Pass | same |
+| Ctrl+Z (macOS Cmd+Z) | Undo last swipe | Discover, focus not in a text field |
+| Enter | Send message / submit form / press focused button | Chat, forms, dialogs |
+| Shift+Enter | New line in a message | Chat input |
+| Esc | Close dialog, modal or PawPal panel | Any overlay open |
+| Tab, Shift+Tab | Move focus; focus ring uses `--color-focus` | Always |
 
-Two rules for developers:
+Rules for developers:
 
-1. **One press, one action.** The page handles keys first and calls `preventDefault()`, so the menu's copy of the
-   same shortcut does not also run. Keep it that way, or one Ctrl/Cmd+Z will undo two swipes.
-2. **Focus goes somewhere sensible.** When an overlay opens, focus moves into it. When it closes,
-   focus returns to the screen below.
+1. **Never steal keys from text fields.** Arrow keys in an input must move the cursor, not swipe.
+2. **Focus goes somewhere sensible.** When a dialog opens, focus moves into it; on close it returns to
+   the control that opened it.
 
-## 7. Window
+## 10. Window
 
 | Property | Value |
 |---|---|
-| Default size | 1080 x 760 |
-| Minimum size | 400 x 640 |
-| Layout change | at 820 px wide |
-| Number of windows | one |
+| Default size | 1200 × 800 |
+| Minimum size | 960 × 640 |
+| Layout | Sidebar 240 px + content max 960 px, padding 32 px |
+| Windows | One |
+| Close | Quits on Windows and Linux; on macOS the app stays in the Dock (Electron default, `window-all-closed`) |
 
-```mermaid
-stateDiagram-v2
-    [*] --> Visible: start the app
-    Visible --> Hidden: close, when the tray works and closeToTray is on
-    Hidden --> Visible: tray click, tray menu, or second launch
-    Visible --> [*]: close, when closeToTray is off or there is no tray
-    Visible --> [*]: Quit
-    Hidden --> [*]: Quit
-```
+No tray icon and no custom application menu in v1.0.
 
-With `closeToTray` off, closing the window quits on **all** systems in v1.0. This includes macOS,
-where apps normally stay in the Dock. We chose the simpler rule on purpose.
-
-## 8. Tray
-
-| Menu item         | Result                             |
-| ----------------- | ---------------------------------- |
-| Open Pawmatch     | Shows and focuses the window       |
-| My family (count) | Shows the window on My family      |
-| Settings          | Shows the window on Settings       |
-| Quit Pawmatch     | Quits, even if `closeToTray` is on |
-
-Left click on the icon opens the window on Windows and Linux. On macOS a click opens the menu.
-OS differences are in [SECURITY_AND_OS](SECURITY_AND_OS.md) section 5.
-
-## 9. Application menu
-
-| Menu                                      | Items                                      |
-| ----------------------------------------- | ------------------------------------------ |
-| Pawmatch (macOS) or File (Windows, Linux) | Settings, Quit                             |
-| Edit                                      | Undo swipe                                 |
-| View                                      | Meet, My family, Reload (development only) |
-| Window                                    | Standard window items                      |
-| Help                                      | About                                      |
-
-Menu and tray items send one of these words to the page through the `app:command` event:
-`view:meet`, `view:family`, `view:settings`, `undo`.
-
-## 10. Accessibility requirements
+## 11. Accessibility requirements
 
 | Requirement | How to check |
 |---|---|
-| Text contrast is 4.5:1 or more on all 16 pet colours | Contrast checker, pet by pet |
-| Everything works without a mouse | Unplug the mouse and do checklist B in [ROADMAP](ROADMAP.md) |
-| Focus is always visible | Press Tab through every screen |
-| Colour is never the only signal | "Adopt" and "Pass" are also written as words |
-| Each drawing has a text description | Screen reader reads the pet's name and breed |
-| Reduced motion is respected | Turn it on in the OS and swipe |
+| Text contrast ≥ 4.5:1 (tokens are pre-checked in [DESIGN](DESIGN.md) §2) | Contrast checker on any new colour pair; only use tokens |
+| Everything works without a mouse | Whole journey of §2 with keyboard only |
+| Focus always visible | Tab through every screen |
+| Icon-only buttons have `aria-label` | Testing Library `getByRole('button', { name })` in each feature test |
+| Colour is never the only signal | Like/Pass/Match have text or icons too |
+| New messages and PawPal replies are announced | `aria-live="polite"` on both logs |
+| Reduced motion respected | Turn it on in the OS and swipe |

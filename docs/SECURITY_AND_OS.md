@@ -1,191 +1,171 @@
 # Security and operating systems
 
-Home for: sandboxing, secrets, permissions, and differences between macOS, Windows and Linux.
-Related: [ARCHITECTURE](ARCHITECTURE.md) for IPC, [ROADMAP](ROADMAP.md) for signing steps.
+Home for: Electron hardening, the Anthropic API key, privacy, safety for in-person playdates, and
+differences between Windows, macOS and Linux.
+Related: [ARCHITECTURE](ARCHITECTURE.md) for IPC, [DATA_SCHEMA](DATA_SCHEMA.md) for stored data,
+[ROADMAP](ROADMAP.md) for packaging.
 Back to the [index](../CLAUDE.md).
+
+Status labels: **Implemented** = on `main` today; **To do** = required before v1.0 release, owner in brackets.
 
 ## 1. What we protect
 
-v1.0 is a low-risk app: no network, no accounts, no secrets, and no personal data except which fictional
-pets the user liked. The main danger is the technology. An Electron page with too much power can damage
-the whole computer. So we give the page almost no power.
+PawMatch v1.0 stores a personal profile (name, city, pets, photos), chat messages and meeting plans on the
+user's computer, and it holds an **API key that costs money**. The main technical danger is Electron
+itself: a page with too much power can damage the whole computer.
 
+| Threat | Likely? | Protection |
+|---|---|---|
+| Hostile script in the page | Low: we load only our own bundle | CSP, sandbox, no Node.js in the page, React escaping, no `dangerouslySetInnerHTML` |
+| The API key leaks | **Medium** if someone commits `.env` or logs it | Key only in main, `.env` ignored by git, never logged (§3) |
+| Bad data over IPC (bugs or injected script) | Low | Validation in main for every channel ([DATA_SCHEMA](DATA_SCHEMA.md) §4) |
+| Prompt injection via text sent to PawPal | Low impact: PawPal has no tools and cannot act | PawPal only returns text; suggestions only fill an input (PRD P6) |
+| Personal data sent to a third party | Medium | Only PawPal questions and pet facts go to Anthropic ([DATA_SCHEMA](DATA_SCHEMA.md) §8) |
+| A modified copy of the app is shared | **Medium: v1.0 is unsigned** | Publish checksums ([ROADMAP](ROADMAP.md) §6) |
+| Another program reads the data file | Possible | Accepted in v1.0: file is in the user's own profile folder, not encrypted |
+| Physical risk at a playdate | Real in v2.0; none with sample profiles | Safety tips in the form and in PawPal (§5) |
 
-| Threat                                             | Likely in v1.0?                      | Protection                                                                |
-| -------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------- |
-| Hostile script runs in the page                    | Very low: we load only our own files | CSP, sandbox, no Node.js in the page                                      |
-| The page is sent to another website                | Very low                             | Navigation and new windows are blocked                                    |
-| Bad data arrives over IPC                          | Low: only bugs                       | Validation in `src/main/ipc.js`                                           |
-| SQL injection                                      | Low                                  | Parameters in every statement                                             |
-| A changed copy of the app is shared                | **Medium: v1.0 is not signed**       | Publish checksums; sign later                                             |
-| Another program on the computer reads the database | Possible                             | Accepted in v1.0: the data is not sensitive and the file is not encrypted |
+## 2. Electron hardening
 
+### 2.1 Window options (`electron/main.cjs`) — Implemented
 
-## 2. Hardening
+| Option | Value | Effect |
+|---|---|---|
+| `contextIsolation` | `true` | The page cannot reach or change preload code |
+| `nodeIntegration` | `false` | No `require`, files or processes in the page |
+| `sandbox` | `true` | The OS limits the page process |
+| `preload` | `electron/preload.cjs` | Exposes only `window.pawmatch` via `contextBridge` |
 
-### 2.1 Window options (`src/main/main.js`)
+These three values are CLAUDE.md rule 1. Changing them needs a written reason in
+[ARCHITECTURE](ARCHITECTURE.md) §7 and team approval.
 
-
-| Option             | Value            | Effect                                        |
-| ------------------ | ---------------- | --------------------------------------------- |
-| `sandbox`          | `true`           | The OS limits what the page process can do    |
-| `contextIsolation` | `true`           | The page cannot change preload code           |
-| `nodeIntegration`  | `false`          | The page has no `require`, files or processes |
-| `spellcheck`       | `false`          | Chromium does not download dictionaries       |
-| DevTools           | development only | Not available in packaged apps                |
-
-
-### 2.2 Content Security Policy (`src/renderer/index.html`)
+### 2.2 Content Security Policy (`index.html`) — Implemented
 
 ```text
-default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:
+default-src 'self';
+style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+font-src 'self' https://fonts.gstatic.com;
+img-src 'self' data:;
 ```
 
+| Consequence | Do this |
+|---|---|
+| Inline `<script>` does not run | All code goes through Vite modules |
+| `fetch()` to the internet fails | Correct. Network calls belong in main |
+| Pet photos | Shown as `data:` URLs from `photo:get`, never `file://` paths |
+| Google Font (Be Vietnam Pro) | Allowed. **To do (`main`):** bundle the font locally and remove both Google hosts, so the app makes no network call by itself |
 
-| Consequence for developers                       | Do this                                               |
-| ------------------------------------------------ | ----------------------------------------------------- |
-| Inline `<script>` and `onclick="..."` do not run | Put code in a `.js` file, use `addEventListener`      |
-| `style="..."` in HTML has no effect              | Use a class, or `element.style.x = ...` in JavaScript |
-| `fetch()` fails                                  | Correct. The page must not use the network            |
-| Web fonts do not load                            | Use system fonts                                      |
+`'unsafe-inline'` for styles is there because Vite injects CSS as `<style>` tags in development.
+**To do (`main`):** check whether the production build still needs it, and remove it if not. If the CSP blocks something, change your
+code, not the CSP.
 
+### 2.3 Other rules
 
-If the CSP blocks something, change your code, not the CSP.
+| What | Rule | Status |
+|---|---|---|
+| IPC handlers | Use `ipcMain.handle`; validate every field; return `{ok:false, error}` instead of throwing | Implemented for `assistant:ask` (filters roles, types, last 20). To do for each new channel |
+| IPC sender | Reject calls whose `event.senderFrame.url` is not our page | To do (`main`) |
+| Preload | Expose functions only, never `ipcRenderer` or Node objects | Implemented |
+| `window.open`, new windows | `setWindowOpenHandler(() => ({action: 'deny'}))` | To do (`main`) |
+| Navigation away | Block `will-navigate` except the dev server/`dist` | To do (`main`) |
+| Permission requests (camera, location…) | `session.setPermissionRequestHandler` → deny all | To do (`main`) |
+| File access | Only main reads files; `photo:pick` uses the OS dialog, `photo:get` reads only inside `userData/photos/` | To do (`onboarding-profile`) |
+| DevTools | Only in development | To do (`main`) |
 
-### 2.3 Other blocks
+### 2.4 About `--no-sandbox` in tests
 
+`tests/e2e/app.spec.ts` starts Electron with `--no-sandbox` on Linux and in CI, because GitHub's runners
+cannot create Chromium's sandbox. This is **only for the test runner**. Never ship it and never tell users
+to run with it.
 
-| What                                                             | Rule                            |
-| ---------------------------------------------------------------- | ------------------------------- |
-| Permission requests (camera, location, notifications and others) | All denied                      |
-| `window.open`                                                    | Denied                          |
-| Navigation to another page                                       | Blocked                         |
-| `<webview>`                                                      | Blocked                         |
-| IPC from an unknown sender                                       | `FORBIDDEN_SENDER`              |
-| Second copy of the app                                           | Exits; the first one gets focus |
+## 3. Secrets: the Anthropic API key
 
+| Rule | Status |
+|---|---|
+| The key is read only in main: `process.env.ANTHROPIC_API_KEY`, optionally loaded from `.env` by `main.cjs` | Implemented |
+| `.env` and `.env.*` are in `.gitignore`; `.env.example` has empty values | Implemented |
+| The renderer can only ask `getAppInfo().aiEnabled` (a boolean), never the key | Implemented |
+| Errors log `err.message` only, never the key, headers or conversation | Implemented |
+| The key never appears in IPC replies, screenshots, PR text or issues | Team rule |
+| MCP tokens (`GITHUB_PERSONAL_ACCESS_TOKEN`, `STITCH_API_KEY`) live in environment variables, not in `.mcp.json` | Implemented (`.mcp.json` uses `${…}`) |
 
-### 2.4 Planned hardening
+**Packaged app:** `.env` is not packed (`build.files` lists only `dist/`, `electron/`, `package.json`).
+An installed PawMatch therefore runs PawPal **offline** unless the user sets `ANTHROPIC_API_KEY` in their
+own environment. That is the intended v1.0 behaviour: we never ship our key inside the app, because anyone
+can unpack an Electron app and read it.
 
+If a key leaks: revoke it in the Anthropic Console at once, create a new one, and check usage.
 
-| Item                                                                       | Version        | Why                                                                                                           |
-| -------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
-| Electron fuses: turn off `runAsNode` and Node options, load only from asar | Planned (v1.1) | Stops others from using our signed app to run their code                                                      |
-| Custom `Pawmatch-img:` protocol for cached photos, added to `img-src`      | Planned (v1.1) | The page still cannot load images from the internet                                                           |
-| Limits for text from the shelter (length, no HTML)                         | Planned (v1.1) | Shelter text is not trusted. `art.js` must then escape `pet.name` too; today it only sees our own `pets.json` |
+**Planned (v2.0):** a backend holds the key and the app talks to the backend, so users never need one.
 
+## 4. Privacy
 
-## 3. Secrets
+| Question | v1.0 |
+|---|---|
+| Account or login | None |
+| Personal data stored | Own profile, pet photos, messages, playdates — local file only |
+| Data sent out | PawPal questions; for suggestions, pet facts and city ([DATA_SCHEMA](DATA_SCHEMA.md) §8). Font download (until bundled) |
+| Telemetry, analytics | None |
+| OS permissions | Notifications (for reminders). No camera, location or microphone |
+| Delete data | Profile → **Xoá toàn bộ dữ liệu**; uninstalling does **not** delete `userData` |
 
-### 3.1 v1.0: none
+PawPal tells the user, in the panel's greeting or a small note, that questions are processed by an AI
+service. **To do (`ai-assistant`).** Users should not type personal details into PawPal.
 
-There are no passwords, keys or tokens in the app or in this repository. Signing certificates must never be
-committed. Keep them outside the project folder or in your CI's secret store.
+Before any v2.0 with real users: privacy notice, consent, age check (18+), reporting and blocking, and a
+moderation plan.
 
-### 3.2 Planned (v1.1): the shelter API token
+## 5. Safety for playdates
 
-v1.1 has no user accounts. The shelter gives each pilot tester a token, and the tester pastes it into
-Settings. We store it with Electron's `safeStorage`, which uses the password store of the OS.
+Even with sample profiles, the product teaches habits for meeting strangers:
 
+- The playdate form shows "Nên chọn nơi công cộng nhé" under **Địa điểm**.
+- PawPal's system prompt includes safety tips (public place, tell someone, check vaccination records) —
+  Implemented in `assistant.cjs`.
+- No exact addresses or live location are ever shared by the app.
+- PawPal must not diagnose pet illnesses; it refers to a vet — Implemented in the system prompt and
+  offline rules.
 
-| System  | `safeStorage` uses                   | Protects against                                     |
-| ------- | ------------------------------------ | ---------------------------------------------------- |
-| macOS   | Keychain                             | Other users and, normally, other apps                |
-| Windows | DPAPI                                | Other users. **Not** other programs of the same user |
-| Linux   | libsecret (GNOME Keyring) or KWallet | Other users                                          |
+## 6. Differences between systems
 
+### 6.1 Behaviour
 
-Rules:
+| Topic | Windows | macOS | Linux |
+|---|---|---|---|
+| Installer (`npm run dist`) | NSIS `.exe` | `.dmg` | `.AppImage` |
+| Closing the last window | Quits | App stays in the Dock (Electron default) | Quits |
+| Shortcut modifier | Ctrl | Cmd | Ctrl |
+| Notifications | Action Center; needs the app's `appUserModelId` set (`app.setAppUserModelId('com.pawmatch.desktop')`) or they may not show | Asks the user for permission the first time | Needs a notification daemon (most desktops have one) |
+| Data folder | See [DATA_SCHEMA](DATA_SCHEMA.md) §1 | same | same; folder name is case-sensitive |
+| Unsigned build warning | SmartScreen "Windows protected your PC" | Gatekeeper blocks; "Open Anyway" in Privacy & Security | None |
 
-1. Call `safeStorage` only after the app's `ready` event.
-2. On Linux, call `safeStorage.getSelectedStorageBackend()`. If it returns `basic_text`, the "encryption"
- uses a fixed password and protects nothing. **Do not save the token.** Keep it in memory, and tell the
- user that they must enter it again next time.
-3. If `isEncryptionAvailable()` is false, do the same on every system.
-4. Save only the encrypted bytes, in `<userData>/token.bin`. Never in `settings`.
-5. The renderer can set or delete the token, but can never read it.
-6. Never write the token to a log or an error message.
-7. If decryption fails (for example, after moving to a new computer), delete the file and ask again.
+### 6.2 Windows notes
 
-**Dependency:** sign the macOS app before this ships. With unsigned builds, macOS sees each new version as a
-different app and may ask for Keychain access every time.
+- Test with display scaling at 125 % and 150 %; the 960 × 640 minimum is in scaled pixels.
+- Antivirus may flag unsigned Electron apps. Signing is the real fix ([ROADMAP](ROADMAP.md) §7).
+- Vietnamese text: the Be Vietnam Pro font covers all diacritics; the fallback Segoe UI does too.
 
-```js
-// Planned (v1.1). Not in the code.
-function canPersistToken() {
-  if (!safeStorage.isEncryptionAvailable()) return false;
-  if (process.platform !== 'linux') return true;
-  return !['basic_text', 'unknown'].includes(safeStorage.getSelectedStorageBackend());
-}
-```
+### 6.3 macOS notes
 
-## 4. Permissions and privacy
+- Apple Silicon (arm64) and Intel (x64) need separate builds, or a universal build.
+- Unsigned builds downloaded from the internet may show "app is damaged":
+  `xattr -dr com.apple.quarantine /Applications/PawMatch.app` (testers only).
 
+### 6.4 Linux notes
 
-| Question                    | v1.0                           | Planned (v1.1)                                  |
-| --------------------------- | ------------------------------ | ----------------------------------------------- |
-| OS permissions              | None                           | None                                            |
-| Administrator rights to run | No                             | No                                              |
-| Network                     | None                           | HTTPS to one shelter host                       |
-| Personal data               | Only local swipes and settings | Name and email in an application                |
-| Telemetry                   | None                           | None                                            |
-| Delete data                 | Settings, Start over           | Also deletes applications, images and the token |
+- **Sandbox:** Ubuntu 23.10+ restricts the kernel feature Chromium's sandbox needs. An AppImage may stop
+  with a "SUID sandbox helper" error. Fix with an AppArmor profile or a `.deb` build — **not** `--no-sandbox`.
+- **AppImage** needs FUSE 2 (`libfuse2t64` on Ubuntu 24.04).
+- Test on both Wayland and X11.
 
+## 7. Security checklist for code review
 
-Before v1.1 collects personal data it needs: a short privacy notice, a consent box that is not already
-checked, an "I am 18 or older" check, and the shelter's agreement on how it stores the data.
-
-Check the "no network" promise; do not just believe it. The test is in ROADMAP checklist E.
-
-## 5. Differences between systems
-
-### 5.1 Behaviour
-
-
-| Topic                     | macOS                                        | Windows                                                      | Linux                                                   |
-| ------------------------- | -------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------- |
-| Menu position             | Top of the screen; first menu is Pawmatch    | In the window; first menu is File                            | In the window; first menu is File                       |
-| Shortcut key              | Cmd                                          | Ctrl                                                         | Ctrl                                                    |
-| Tray name                 | Menu bar                                     | Notification area; Windows may hide the icon under the arrow | Depends on the desktop                                  |
-| Tray click                | Opens the menu                               | Left click opens the window                                  | Left click opens the window, if the desktop supports it |
-| Close, `closeToTray` on   | Hides                                        | Hides                                                        | Hides, if there is a tray                               |
-| Close, `closeToTray` off  | Quits (unusual for macOS, chosen on purpose) | Quits                                                        | Quits                                                   |
-| Data folder               | See [DATA\_SCHEMA](DATA_SCHEMA.md) section 1 | same                                                         | same, and the folder name is case-sensitive             |
-| Uninstalling deletes data | No                                           | No                                                           | No                                                      |
-
-
-### 5.2 macOS notes
-
-- Each Mac has an Apple Silicon (arm64) or Intel (x64) processor. Build and test for both, or write on the
-download page which one it is for.
-- An unsigned download is blocked by Gatekeeper. See ROADMAP section 6.
-- The tray image should be a small black "template" image so that it is visible in light and dark mode.
-v1.0 uses one coloured icon (dark paw on an amber disc) on every system.
-
-### 5.3 Windows notes
-
-- An unsigned installer shows the SmartScreen warning "Windows protected your PC".
-- Antivirus programs sometimes block unsigned Electron apps. Signing is the real fix.
-- Test with display scaling at 125% and 150%. The 820 px layout limit is in scaled pixels.
-
-### 5.4 Linux notes
-
-- **Tray:** standard GNOME has no tray without the AppIndicator extension (Ubuntu includes it). If the tray
-cannot be created, closing the window quits. But on some desktops creation *succeeds* and no icon is
-visible. The user can then get the window back by starting Pawmatch again.
-- **Sandbox:** recent Ubuntu versions (23.10 and later) restrict the kernel feature that Chromium's sandbox
-needs. An AppImage may stop with a "SUID sandbox helper" error. Use the `.deb` there.
-**Do not** tell users to run with `--no-sandbox`; it turns off our most important protection.
-- **AppImage:** needs FUSE 2. On Ubuntu 24.04 install `libfuse2t64`.
-- **Wayland and X11:** test on both. Focusing the window from the tray can behave differently.
-
-## 6. Security checklist for code review
-
-- [ ] No change to the options in section 2, or a written reason in ARCHITECTURE section 7
-- [ ] New IPC handlers check the sender and every input field
-- [ ] No `innerHTML` with pet data that has not been through `esc()`
-- [ ] No SQL built by joining strings
-- [ ] `ipcRenderer` is not exposed in the preload
-- [ ] No secret, certificate or token in the commit
-- [ ] No new dependency, or a recorded decision
-- [ ] Electron is a supported version (Electron supports only the latest three major versions)
+- [ ] `contextIsolation`, `sandbox`, `nodeIntegration` unchanged
+- [ ] New IPC channel added in `main.cjs`, `preload.cjs` and `api.ts`, with input validation in main
+- [ ] No `ipcRenderer`, `require` or Node object exposed to the page
+- [ ] No `dangerouslySetInnerHTML`; user and AI text rendered as text
+- [ ] No API key, token or `.env` in the diff; no key or conversation in logs
+- [ ] Data sent to Anthropic matches [DATA_SCHEMA](DATA_SCHEMA.md) §8 (no names, no owner chats)
+- [ ] No CSP change, or a written reason
+- [ ] No new dependency without a reason in the PR (CLAUDE.md rule 7)
+- [ ] Electron is a supported version (only the latest three majors get security fixes)
