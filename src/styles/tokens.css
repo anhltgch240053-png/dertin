@@ -1,0 +1,63 @@
+/* PawMatch design tokens – nguồn: docs/DESIGN.md (Stitch). KHÔNG hard-code màu/spacing ngoài file này. */
+:root {
+  /* Color – brand */
+  --color-primary: #c8432c;        /* Coral – CTA, Like. White text 4.89:1 */
+  --color-primary-strong: #b93a24; /* Hover/pressed. 5.69:1 */
+  --color-primary-soft: #fde4dd;
+  --color-secondary: #13786a;      /* Teal – match, success. White text 5.35:1 */
+  --color-secondary-soft: #d6f0eb;
+  --color-accent: #ffe7c7;         /* Honey – chips, highlights */
+  --color-accent-ink: #7a3e00;
+
+  /* Color – neutrals */
+  --color-bg: #fff8f1;
+  --color-surface: #ffffff;
+  --color-ink: #2b1d16;            /* 15.46:1 trên bg */
+  --color-ink-muted: #6b5a50;      /* 6.23:1 trên bg */
+  --color-border: #eadbd0;
+  --color-pass: #4a5568;
+  --color-focus: #2563eb;
+
+  /* Typography */
+  --font-family: 'Be Vietnam Pro', system-ui, 'Segoe UI', sans-serif;
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 20px;
+  --font-size-xl: 28px;
+  --font-size-2xl: 36px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+  --line-height: 1.5;
+
+  /* Spacing – 4px grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Shape & elevation */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --shadow-card: 0 8px 24px rgba(43, 29, 22, 0.12);
+  --shadow-float: 0 12px 32px rgba(43, 29, 22, 0.18);
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 220ms;
+  --easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Layout */
+  --sidebar-width: 240px;
+  --content-max: 960px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --duration-fast: 0ms; --duration-base: 0ms; }
+}

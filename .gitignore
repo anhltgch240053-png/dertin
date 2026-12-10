@@ -1,0 +1,26 @@
+# deps & build
+node_modules/
+dist/
+release/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# secrets – KHÔNG commit
+.env
+.env.*
+!.env.example
+
+# Claude Code: cấu hình cá nhân (skills/CLAUDE.md/.mcp.json dùng chung vẫn được commit)
+.claude/settings.local.json
+.mcp.local.json
+CLAUDE.local.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
