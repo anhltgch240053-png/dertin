@@ -24,7 +24,7 @@ npm run test:all  # typecheck + lint + unit + e2e
 | Thành phần | Vị trí |
 |---|---|
 | Luật & phương pháp phát triển | [`CLAUDE.md`](CLAUDE.md) |
-| Skills | [`.claude/skills/`](.claude/skills) – `new-feature`, `ui-component`, `write-tests`, `electron-ipc` |
+| Skills | `.claude/skills/` – lưu local, không commit (đã thêm vào `.gitignore`) |
 | MCP servers | [`.mcp.json`](.mcp.json) – GitHub, Playwright, Context7, Stitch |
 | Design system (Stitch) | [`docs/DESIGN.md`](docs/DESIGN.md) + [`src/styles/tokens.css`](src/styles/tokens.css) |
 | Phân công & nhánh | [`docs/TEAM.md`](docs/TEAM.md) |

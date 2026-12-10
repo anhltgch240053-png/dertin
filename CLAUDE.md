@@ -54,5 +54,5 @@ docs/DESIGN.md   design system (Stitch)
 - Rebase/merge `main` vào nhánh mình thường xuyên để tránh conflict.
 
 ## Skills & MCP
-- Skills ở `.claude/skills/` – dùng `new-feature` khi bắt đầu tính năng, `ui-component` khi làm UI, `write-tests` khi viết test, `electron-ipc` khi thêm IPC.
+- Skills ở `.claude/skills/` (lưu local trên máy mỗi người, không commit – xem `.gitignore`) – dùng `new-feature` khi bắt đầu tính năng, `ui-component` khi làm UI, `write-tests` khi viết test, `electron-ipc` khi thêm IPC.
 - MCP servers khai báo ở `.mcp.json` (GitHub, Playwright, Context7, Stitch). Token đặt trong biến môi trường, không ghi vào file.

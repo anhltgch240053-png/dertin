@@ -12,7 +12,8 @@ test-results/
 .env.*
 !.env.example
 
-# Claude Code: cấu hình cá nhân (skills/CLAUDE.md/.mcp.json dùng chung vẫn được commit)
+# Claude Code: skills & cấu hình cá nhân (CLAUDE.md/.mcp.json dùng chung vẫn được commit)
+.claude/skills/
 .claude/settings.local.json
 .mcp.local.json
 CLAUDE.local.md
