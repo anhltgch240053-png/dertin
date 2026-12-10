@@ -1,5 +1,5 @@
 // Mock cho design/api/assistant.md – trả lời offline giống electron/assistant.cjs khi không có API key.
-import { delay, invalid, ok, Validator } from '../common/helpers';
+import { badInput, delay, invalid, isPlainObject, ok, Validator } from '../common/helpers';
 import type { ApiResult } from '../common/types';
 import type { AppInfo, AskAssistantInput, AssistantReply } from './types';
 
@@ -15,16 +15,21 @@ const FALLBACK = 'Mình có thể giúp về: cách quẹt & match, hẹn đi ch
 /** `assistant:ask` – POST /assistant/messages */
 export async function askAssistant(input: AskAssistantInput): Promise<ApiResult<AssistantReply>> {
   await delay();
+  if (!isPlainObject(input)) return badInput();
   const v = new Validator();
   const messages = input.messages;
   if (!Array.isArray(messages) || messages.length === 0) v.add('messages', 'required');
   else if (messages.length > 20) v.add('messages', 'too_many');
   else {
     messages.forEach((m, i) => {
+      if (!isPlainObject(m)) return v.add(`messages[${i}]`, 'invalid_format');
       v.oneOf(`messages[${i}].role`, m.role, ['user', 'assistant'] as const);
       v.string(`messages[${i}].content`, m.content, { max: 2000 });
     });
-    if (messages.at(-1)?.role !== 'user') v.add(`messages[${messages.length - 1}].role`, 'invalid_value');
+    const last = messages[messages.length - 1];
+    if (isPlainObject(last) && last.role !== 'user' && !v.issues.some((x) => x.field === `messages[${messages.length - 1}].role`)) {
+      v.add(`messages[${messages.length - 1}].role`, 'invalid_value');
+    }
   }
   if (!v.valid) return invalid(v.issues);
 

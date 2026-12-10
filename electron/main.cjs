@@ -1,9 +1,11 @@
 // Electron main process. Renderer KHÔNG được truy cập Node trực tiếp – mọi thứ đi qua preload + IPC.
-const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('node:path');
-const { askAssistant, isAiEnabled } = require('./assistant.cjs');
 
+// Nạp .env TRƯỚC khi require các module đọc biến môi trường (ANTHROPIC_API_KEY, PAWMATCH_AI_MODEL).
 try { require('node:process').loadEnvFile?.(path.join(__dirname, '..', '.env')); } catch { /* .env là tuỳ chọn */ }
+
+const { app, BrowserWindow, ipcMain } = require('electron');
+const { handleAsk, appInfo } = require('./assistant.cjs');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -28,8 +30,9 @@ function createWindow() {
   }
 }
 
-ipcMain.handle('assistant:ask', (_e, messages) => askAssistant(messages));
-ipcMain.handle('app:info', () => ({ version: app.getVersion(), aiEnabled: isAiEnabled() }));
+// Hợp đồng v1: mọi kênh trả { ok, data | error } (design/api/README.md).
+ipcMain.handle('assistant:ask', (_e, input) => handleAsk(input));
+ipcMain.handle('app:info', () => appInfo(app.getVersion()));
 
 app.whenReady().then(() => {
   createWindow();

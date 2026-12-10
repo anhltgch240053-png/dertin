@@ -7,6 +7,10 @@ const GREETING: ChatMessage = {
   content: 'Chào bạn! Mình là PawPal 🐾 – hỏi mình cách dùng app, mẹo chăm thú cưng hoặc gợi ý hoạt động nhé.',
 };
 
+/** Giới hạn của `assistant:ask` (design/api/assistant.md). */
+const MAX_HISTORY = 20;
+const MAX_CHARS = 2000;
+
 /** Chatbot AI hỗ trợ người dùng. Logic gọi AI nằm ở electron/assistant.cjs. */
 export function AssistantWidget() {
   const [open, setOpen] = useState(false);
@@ -23,8 +27,10 @@ export function AssistantWidget() {
     setInput('');
     setBusy(true);
     try {
-      const { reply } = await api.askAssistant(next.filter((m) => m !== GREETING));
-      setMessages([...next, { role: 'assistant', content: reply }]);
+      // Hợp đồng v1: gửi tối đa MAX_HISTORY tin gần nhất (không gồm lời chào), nhận { ok, data | error }.
+      const history = next.filter((m) => m !== GREETING).slice(-MAX_HISTORY);
+      const res = await api.askAssistant({ messages: history });
+      setMessages([...next, { role: 'assistant', content: res.ok ? res.data.reply : res.error.message }]);
     } catch {
       setMessages([...next, { role: 'assistant', content: 'Xin lỗi, mình đang gặp lỗi. Thử lại sau nhé.' }]);
     } finally {
@@ -43,7 +49,7 @@ export function AssistantWidget() {
             {busy && <div className="bubble bubble--bot">Đang nghĩ…</div>}
           </div>
           <form className="assistant-form" onSubmit={send}>
-            <input className="input" aria-label="Câu hỏi cho PawPal" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Hỏi PawPal…" />
+            <input className="input" aria-label="Câu hỏi cho PawPal" value={input} maxLength={MAX_CHARS} onChange={(e) => setInput(e.target.value)} placeholder="Hỏi PawPal…" />
             <button className="btn btn--primary" type="submit" disabled={busy}>Gửi</button>
           </form>
         </div>

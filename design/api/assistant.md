@@ -12,8 +12,8 @@ Code thật: `electron/assistant.cjs`, kênh `assistant:ask`, `app:info` trong `
 1. Gọi Claude **chỉ ở main process**; key đọc từ `.env` (`ANTHROPIC_API_KEY`). Không có key / lỗi API → trả lời offline theo từ khoá, `source: "offline"`.
 2. Renderer giữ lịch sử hội thoại (không lưu xuống đĩa), mỗi lần gửi tối đa 20 tin gần nhất.
 3. PawPal không chẩn đoán bệnh, luôn khuyên đi bác sĩ thú y (system prompt trong `assistant.cjs`).
-4. **Thay đổi so với code hiện tại:** `askAssistant` đang nhận `messages[]` và trả `{ reply, source }` trần.
-   Hợp đồng v1 bọc trong envelope chung và nhận `{ messages }`; `AssistantWidget` cần đổi 2 dòng khi chuyển sang (xem Changelog).
+4. Hợp đồng v1 đã được triển khai: `electron/assistant.cjs` (`handleAsk`, `appInfo`), `electron/main.cjs`, `src/lib/api.ts`
+   và `AssistantWidget` dùng `{ messages }` → `{ ok, data | error }`. Giới hạn 10 câu hỏi / phút tính ở main process.
 
 ## Data model
 
@@ -65,3 +65,4 @@ Code thật: `electron/assistant.cjs`, kênh `assistant:ask`, `app:info` trong `
 | Ngày | Thay đổi |
 |---|---|
 | 2026-12-10 | v1 – bọc `assistant:ask` và `app:info` trong envelope `{ ok, data }`; `askAssistant` nhận `{ messages }`; thêm `platform` |
+| 2026-12-10 | Triển khai v1 ở Electron + widget; thêm `RATE_LIMITED`; model đọc từ `PAWMATCH_AI_MODEL` lúc gọi |
