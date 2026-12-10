@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearListeners, configureMocks, mockApi, resetMockStore } from '@/mocks';
+import { PLAYDATE_TEST_OFFSET_HOURS } from './helpers/playdates';
 
 const onEventForTest = mockApi.onEvent;
 
@@ -130,9 +131,9 @@ describe('playdates', () => {
   });
 
   it('tạo được lịch hợp lệ và báo PLAYDATE_CONFLICT khi trùng giờ', async () => {
-    const created = await mockApi.createPlaydate({ ...base, startsAt: hours(30), reminderMinutesBefore: 60 });
+    const created = await mockApi.createPlaydate({ ...base, startsAt: hours(PLAYDATE_TEST_OFFSET_HOURS), reminderMinutesBefore: 60 });
     expect(created.ok && created.data.status).toBe('scheduled');
-    const clash = await mockApi.createPlaydate({ ...base, startsAt: hours(30.5) });
+    const clash = await mockApi.createPlaydate({ ...base, startsAt: hours(PLAYDATE_TEST_OFFSET_HOURS + 0.5) });
     expect(!clash.ok && clash.error.code).toBe('PLAYDATE_CONFLICT');
   });
 
