@@ -83,9 +83,12 @@ Nhánh: `feature/discover-swipe`. Types: `src/mocks/discover/types.ts`. Mock: `s
       "breakdown": { "sameSpecies": ["dog"], "sharedInterests": ["đi dạo", "cafe thú cưng"], "sameCity": true }
     }
   ],
-  "meta": { "nextCursor": "off_1", "total": 7 }
+  "meta": { "nextCursor": "k_Wzg1LCIyMDI2LTEyLTEwVDA4OjE1OjAwLjAwMFoiLCJvd25fbGluaDA5Il0=", "total": 7 }
 }
 ```
+- Thứ tự deck: `score` giảm dần → `lastActiveAt` mới nhất trước → `profile.id` tăng dần.
+- `nextCursor` là chuỗi opaque ghi **vị trí** của ứng viên cuối trang (không phải offset). Trang sau = các ứng viên còn lại đứng
+  sau vị trí đó, nên quẹt hết trang trước rồi tải tiếp không bỏ sót ai. `total` = số ứng viên còn lại của cả deck.
 - Deck rỗng: `data: []`, `meta.total: 0`. UI phân biệt "hết người" (bộ lọc trống) với "bộ lọc quá hẹp" bằng cách gợi ý nới bộ lọc.
 - Errors: `400 BAD_REQUEST` (cursor hỏng), `403 PROFILE_REQUIRED`, `422 VALIDATION_ERROR` (`limit`)
 
