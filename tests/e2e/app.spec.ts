@@ -10,7 +10,10 @@ test('desktop app khởi động, điều hướng và chatbot trả lời', asy
   await expect(win.getByRole('heading', { name: 'Khám phá' })).toBeVisible();
 
   await win.getByRole('button', { name: /Match$/ }).click();
-  await expect(win.getByRole('heading', { name: 'Match của bạn' })).toBeVisible();
+  await expect(win.getByRole('heading', { level: 1, name: /^Match của bạn/ })).toBeVisible();
+  await expect(win.getByRole('article', { name: 'Nguyễn Thu Lan' })).toBeVisible();
+  await win.getByRole('button', { name: 'Nhắn tin với Nguyễn Thu Lan' }).click();
+  await expect(win.getByRole('heading', { name: 'Tin nhắn' })).toBeVisible();
 
   await win.getByRole('button', { name: /Hỏi PawPal/ }).click();
   await win.getByLabel('Câu hỏi cho PawPal').fill('làm sao để quẹt?');

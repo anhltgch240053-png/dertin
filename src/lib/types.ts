@@ -30,3 +30,17 @@ export interface OwnerProfile {
 export type ChatMessage = AssistantMessage;
 
 export type Route = 'discover' | 'matches' | 'chat' | 'playdates' | 'profile';
+
+/** Ngữ cảnh khi chuyển màn, vd. mở Tin nhắn / Hẹn đi chơi cho đúng một match. */
+export interface NavParams {
+  matchId?: string;
+}
+
+export type Navigate = (route: Route, params?: NavParams) => void;
+
+/** Props mọi trang nhận từ App. Trang chưa cần thì bỏ qua. */
+export interface PageProps {
+  /** Match đang được chọn khi mở từ màn khác (Match → Tin nhắn / Hẹn đi chơi). */
+  matchId?: string;
+  onNavigate: Navigate;
+}

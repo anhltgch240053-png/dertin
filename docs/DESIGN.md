@@ -43,14 +43,19 @@ Quy tắc: tối đa **1 nút primary** mỗi vùng; Like = primary, Pass = pass
 ## 6. Components
 | Component | Spec |
 |---|---|
-| Button | `.btn` + `--primary` / `--secondary` / `--ghost`. Pill, padding 12×24, chữ 700. Disabled giảm opacity 0.5. |
+| Button | `.btn` + `--primary` / `--secondary` / `--ghost` / `--danger` (primary-strong, chữ trắng 5.69:1) / `--icon` (nút chỉ có icon, bắt buộc `aria-label`). Pill, padding 12×24, chữ 700. Disabled giảm opacity 0.5. |
 | Card | `.card`: nền surface, radius 20, shadow-card, padding 24. |
 | Chip | `.chip`: nền accent, chữ accent-ink, radius pill, 14px. Dùng cho sở thích/loài. |
 | Sidebar nav | `.nav-item`, trạng thái chọn dùng `aria-current="page"`. |
 | Swipe card (TODO) | Ảnh thú cưng full-bleed trên, tên + tuổi + giống, chip sở thích, badge % hợp nhau (secondary). |
 | Match modal (TODO) | Overlay, 2 avatar chồng nhau, tiêu đề "It's a Pawty! 🎉", CTA "Nhắn tin ngay". |
 | PawPal chat | FAB secondary góc phải dưới; panel 360px; bubble bot = secondary-soft, user = primary-soft. |
-| Empty state | Emoji lớn + 1 câu + 1 CTA. |
+| Empty state | `.empty-state`: emoji lớn + 1 câu + 1 CTA. |
+| Avatar | `PetAvatar` / `.avatar`: tròn 56px, nền accent. Không có ảnh hoặc ảnh lỗi → icon theo loài (🐶 🐱 🐰 🐦 🐾). |
+| Badge | `.badge--score` (secondary, "85% hợp" – luôn kèm chữ, không chỉ màu), `.badge--unread` (primary, "2 tin mới"). |
+| Match card | `.card.match-card` trong lưới `.match-grid` (cột tối thiểu 288px): avatar + tên + thú cưng + nơi ở, badge điểm, xem trước tin nhắn cuối, lịch hẹn sắp tới, hàng nút: **Nhắn tin** (primary duy nhất của thẻ), **Hẹn đi chơi** (ghost), `⋯` (icon). |
+| Menu | Nút `⋯` có `aria-haspopup="menu"` + `aria-expanded`; `.menu` nổi dưới nút, `.menu-item`, mục nguy hiểm `.menu-item--danger`. Esc / bấm ra ngoài để đóng. |
+| Confirm dialog | `ConfirmDialog`: nền `--color-overlay`, `.card.dialog` rộng tối đa 432px, focus vào nút Huỷ khi mở, Tab đi vòng trong hộp thoại, Esc đóng, đóng xong trả focus. Nút xác nhận `--danger`. Dùng cho mọi hành động không hoàn tác được. |
 
 ## 7. Motion
 - `--duration-fast` 120ms (hover), `--duration-base` 220ms (chuyển cảnh, lật thẻ). Easing `cubic-bezier(0.2,0.8,0.2,1)`.

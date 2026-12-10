@@ -17,6 +17,7 @@
   --color-border: #eadbd0;
   --color-pass: #4a5568;
   --color-focus: #2563eb;
+  --color-overlay: rgba(43, 29, 22, 0.4); /* Nền mờ sau hộp thoại (ink 40%) */
 
   /* Typography */
   --font-family: 'Be Vietnam Pro', system-ui, 'Segoe UI', sans-serif;

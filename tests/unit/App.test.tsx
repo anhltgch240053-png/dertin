@@ -11,6 +11,17 @@ describe('App shell', () => {
     expect(screen.getByRole('heading', { name: 'Hẹn đi chơi' })).toBeInTheDocument();
   });
 
+  it('từ Match bấm "Nhắn tin" sang màn Tin nhắn; sidebar vẫn chuyển màn bình thường', async () => {
+    render(<App />);
+    await userEvent.click(screen.getByRole('button', { name: /💞 Match/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Nhắn tin với Nguyễn Thu Lan' }));
+    expect(screen.getByRole('heading', { name: 'Tin nhắn' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /💬 Tin nhắn/ })).toHaveAttribute('aria-current', 'page');
+
+    await userEvent.click(screen.getByRole('button', { name: /💞 Match/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: /^Match của bạn/ })).toBeInTheDocument();
+  });
+
   it('chatbot PawPal trả lời (web fallback dùng mock offline)', async () => {
     render(<App />);
     await userEvent.click(screen.getByRole('button', { name: /Hỏi PawPal/ }));
