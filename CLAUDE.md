@@ -34,7 +34,7 @@ docs/DESIGN.md   design system (Stitch)
 ```
 
 ## Luật code (BẮT BUỘC)
-1. **Bảo mật Electron**: giữ `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`. Renderer chỉ dùng `window.pawmatch` (khai báo kiểu ở `src/lib/api.ts`). Thêm IPC mới = thêm ở cả `main.cjs`, `preload.cjs`, `api.ts`.
+1. **Bảo mật Electron**: giữ `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, chặn điều hướng / cửa sổ mới (`electron/security.cjs`), 1 bản chạy duy nhất. Renderer chỉ dùng `api` từ `src/lib/api.ts` (hợp đồng v1 ở `src/lib/contract.ts`; method chưa có trong Electron tự dùng mock). Thêm IPC mới = thêm ở cả `main.cjs` và `preload.cjs`.
 2. **Không bao giờ** đưa API key vào renderer, commit `.env`, hay log key.
 3. **Design system**: chỉ dùng biến trong `src/styles/tokens.css`. Không hard-code màu/px lẻ. Component mới phải đạt WCAG AA (contrast ≥ 4.5:1, có focus-visible, có aria-label cho nút icon). Xem `docs/DESIGN.md`.
 4. Logic thuần đặt trong `src/lib/` và **phải có unit test**. Mỗi feature có ít nhất 1 test render/tương tác.

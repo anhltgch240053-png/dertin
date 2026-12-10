@@ -19,3 +19,26 @@ test('desktop app khởi động, điều hướng và chatbot trả lời', asy
 
   await app.close();
 });
+
+test('cửa sổ được khoá: không mở cửa sổ mới, không điều hướng ra ngoài app, preload trả envelope v1', async () => {
+  const app = await electron.launch({
+    args: ['.', ...(process.env.CI || process.platform === 'linux' ? ['--no-sandbox'] : [])],
+    env: { ...process.env, ANTHROPIC_API_KEY: '' },
+  });
+  const win = await app.firstWindow();
+  await expect(win.getByRole('heading', { name: 'Khám phá' })).toBeVisible();
+  const startUrl = win.url();
+
+  const opened = await win.evaluate(() => window.open('https://example.com') === null);
+  expect(opened).toBe(true);
+  expect(app.windows()).toHaveLength(1);
+
+  await win.evaluate(() => { window.location.href = 'https://example.com'; });
+  await win.waitForTimeout(500);
+  expect(win.url()).toBe(startUrl);
+
+  const info = await win.evaluate(() => window.pawmatch?.getAppInfo?.());
+  expect(info).toMatchObject({ ok: true, data: { version: expect.any(String), aiEnabled: false } });
+
+  await app.close();
+});
