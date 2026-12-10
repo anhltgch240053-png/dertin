@@ -34,10 +34,21 @@ function createState(onboarded: boolean): MockState {
 
 export const store: MockState = createState(true);
 
+let generation = 0;
+
+/**
+ * Số lần store đã được reset. Tác vụ hẹn giờ (vd. tin trả lời tự động) ghi lại giá trị này lúc hẹn
+ * và bỏ qua nếu store đã bị reset trong lúc chờ.
+ */
+export function storeGeneration(): number {
+  return generation;
+}
+
 /**
  * Đưa dữ liệu về trạng thái ban đầu.
  * `onboarded: false` = người dùng mới mở app lần đầu (chưa có hồ sơ, chưa có match) – dùng để thử luồng onboarding.
  */
 export function resetMockStore(opts: { onboarded?: boolean } = {}): void {
+  generation += 1;
   Object.assign(store, createState(opts.onboarded ?? true));
 }

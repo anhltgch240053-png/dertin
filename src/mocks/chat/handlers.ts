@@ -5,7 +5,7 @@ import type { ApiCursorPage, ApiFailure, ApiResult } from '../common/types';
 import { findProfile, isFailure, requireMe } from '../derive';
 import type { MatchRecord } from '../matches/data';
 import { ME_ID } from '../profile/data';
-import { store } from '../store';
+import { store, storeGeneration } from '../store';
 import { AUTO_REPLIES } from './data';
 import { MESSAGE_LIMITS, type MarkReadInput, type MarkReadResult, type Message, type MessageQuery, type OpenerSuggestions, type SendMessageInput } from './types';
 
@@ -46,7 +46,10 @@ export async function listMessages(matchId: string, query: MessageQuery = {}): P
 
 function scheduleAutoReply(match: MatchRecord): void {
   if (!mockConfig().autoReply) return;
+  const generation = storeGeneration();
   setTimeout(() => {
+    // Store đã bị reset trong lúc chờ → tin này thuộc phiên cũ, bỏ qua.
+    if (storeGeneration() !== generation) return;
     if (!store.matches.some((m) => m.id === match.id)) return;
     const reply: Message = {
       id: newId('msg'),
