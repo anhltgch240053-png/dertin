@@ -1,15 +1,16 @@
 // Hợp đồng đầy đủ của `window.pawmatch` (v1). Đặc tả: design/api/README.md
-// Khi triển khai thật: thêm handler ở electron/main.cjs, expose ở electron/preload.cjs, rồi chuyển interface này sang src/lib/api.ts.
-import type { AppInfo, AskAssistantInput, AssistantReply } from './assistant/types';
-import type { MarkReadInput, MarkReadResult, Message, MessageQuery, OpenerSuggestions, SendMessageInput } from './chat/types';
-import type { AppEvent } from './common/events';
-import type { ApiCursorPage, ApiPage, ApiResult } from './common/types';
-import type { Candidate, DeckQuery, DiscoverFilters, SwipeInput, SwipeResult, UndoResult } from './discover/types';
-import type { Match, MatchListQuery, UnmatchResult } from './matches/types';
+// Kiểu dữ liệu (nguồn duy nhất): src/mocks/<module>/types.ts. Renderer dùng qua `api` trong src/lib/api.ts.
+// Triển khai một kênh thật: thêm handler ở electron/main.cjs và expose ở electron/preload.cjs (CLAUDE.md, luật 1).
+import type { AppInfo, AskAssistantInput, AssistantReply } from '@/mocks/assistant/types';
+import type { MarkReadInput, MarkReadResult, Message, MessageQuery, OpenerSuggestions, SendMessageInput } from '@/mocks/chat/types';
+import type { AppEvent } from '@/mocks/common/events';
+import type { ApiCursorPage, ApiPage, ApiResult } from '@/mocks/common/types';
+import type { Candidate, DeckQuery, DiscoverFilters, SwipeInput, SwipeResult, UndoResult } from '@/mocks/discover/types';
+import type { Match, MatchListQuery, UnmatchResult } from '@/mocks/matches/types';
 import type {
   ActivitySuggestions, CancelPlaydateInput, CreatePlaydateInput, Playdate, PlaydateQuery, UpdatePlaydateInput,
-} from './playdates/types';
-import type { AddPhotoResult, CreatePetInput, CreateProfileInput, MyProfile, Pet, UpdatePetInput, UpdateProfileInput } from './profile/types';
+} from '@/mocks/playdates/types';
+import type { AddPhotoResult, CreatePetInput, CreateProfileInput, MyProfile, Pet, UpdatePetInput, UpdateProfileInput } from '@/mocks/profile/types';
 
 export interface PawMatchApiV1 {
   // profile

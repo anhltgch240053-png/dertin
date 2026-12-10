@@ -6,6 +6,10 @@ try { require('node:process').loadEnvFile?.(path.join(__dirname, '..', '.env'));
 
 const { app, BrowserWindow, ipcMain } = require('electron');
 const { handleAsk, appInfo } = require('./assistant.cjs');
+const { hardenWindow } = require('./security.cjs');
+
+const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
+const INDEX_HTML = path.join(__dirname, '..', 'dist', 'index.html');
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -22,21 +26,35 @@ function createWindow() {
       sandbox: true,
     },
   });
+  hardenWindow(win, { devServerUrl: DEV_SERVER_URL, indexHtml: INDEX_HTML });
 
-  if (process.env.VITE_DEV_SERVER_URL) {
-    win.loadURL(process.env.VITE_DEV_SERVER_URL);
+  if (DEV_SERVER_URL) {
+    win.loadURL(DEV_SERVER_URL);
   } else {
-    win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+    win.loadFile(INDEX_HTML);
   }
 }
 
-// Hợp đồng v1: mọi kênh trả { ok, data | error } (design/api/README.md).
-ipcMain.handle('assistant:ask', (_e, input) => handleAsk(input));
-ipcMain.handle('app:info', () => appInfo(app.getVersion()));
+// Mở app lần 2 → đưa cửa sổ đang có lên trước thay vì chạy 2 bản (2 bản sẽ ghi đè dữ liệu của nhau).
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  });
 
-app.whenReady().then(() => {
-  createWindow();
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
-});
+  // Hợp đồng v1: mọi kênh trả { ok, data | error } (design/api/README.md).
+  ipcMain.handle('assistant:ask', (_e, input) => handleAsk(input));
+  ipcMain.handle('app:info', () => appInfo(app.getVersion()));
 
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+  app.whenReady().then(() => {
+    createWindow();
+    app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+  });
+
+  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+}

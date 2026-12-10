@@ -1,7 +1,7 @@
 # PawMatch API v1 – quy ước chung
 
 > Hợp đồng giữa renderer (React) và main process (Electron), đồng thời là bản thiết kế REST cho backend sau này.
-> Types: `src/mocks/**/types.ts` · Interface đầy đủ: `src/mocks/api.ts` (`PawMatchApiV1`) · Mock: `import { mockApi } from '@/mocks'`.
+> Types: `src/mocks/**/types.ts` · Interface đầy đủ: `src/lib/contract.ts` (`PawMatchApiV1`) · Renderer dùng: `import { api } from '@/lib/api'` · Mock: `import { mockApi } from '@/mocks'`.
 
 ## 1. Tóm tắt sản phẩm
 
@@ -36,8 +36,12 @@ match, nhắn tin và hẹn nhau đi chơi cùng thú cưng (playdate). Chatbot 
 | Lưu trữ | `userData/` do main process quản lý | Database server |
 | Sự kiện | Kênh `app:event` (main → renderer) | WebSocket / SSE cùng payload |
 
-Bảng ánh xạ method ↔ kênh IPC ↔ route REST: hằng `CHANNELS` trong `src/mocks/api.ts`.
-Thêm kênh mới phải sửa cả `electron/main.cjs`, `electron/preload.cjs` và `src/lib/api.ts` (CLAUDE.md, luật 1).
+Bảng ánh xạ method ↔ kênh IPC ↔ route REST: hằng `CHANNELS` trong `src/lib/contract.ts`.
+Thêm kênh mới phải sửa cả `electron/main.cjs` và `electron/preload.cjs` (CLAUDE.md, luật 1).
+
+**Renderer luôn gọi qua `api` (`src/lib/api.ts`), không gọi thẳng `window.pawmatch`.** `api` = method nào preload đã expose
+thì dùng bản thật, method còn lại tự rơi về mock in-memory. Nhờ vậy UI làm được ngay, và khi main process triển khai
+một kênh thì UI không phải sửa gì. Hiện đã triển khai thật: `askAssistant`, `getAppInfo`.
 
 ## 3. Định dạng dữ liệu
 
