@@ -127,3 +127,14 @@ export class Validator {
 }
 
 export const ID_PATTERN = /^[a-z]+_[a-z0-9]{3,24}$/;
+
+// ---------- Đầu vào thô (qua IPC có thể nhận bất cứ thứ gì) ----------
+/** true khi `v` là object thường (không phải null, không phải mảng). Chỉ kiểm tra lúc chạy, không thu hẹp kiểu. */
+export function isPlainObject(v: unknown): boolean {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** Body / query không phải object → trả lỗi thay vì throw (handler không bao giờ reject). */
+export function badInput(): ApiFailure {
+  return fail('BAD_REQUEST', 'Dữ liệu gửi lên không hợp lệ.');
+}
